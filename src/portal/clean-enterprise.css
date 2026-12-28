@@ -565,11 +565,17 @@ div.cg-shell.portal-container {
 }
 
 /* ============ NORMALIZAÇÃO UNIFORME DOS MÓDULOS LEGADOS ============ */
-.module-page-container,
+.portal-container .module-page-container,
+.portal-theme-preto .module-page-container,
 .gestor-container {
-  max-width: 100%;
+  max-width: 100% !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   padding: 0 !important;
-  gap: 16px;
+  gap: 20px;
 }
 
 .module-page-header,
@@ -701,54 +707,115 @@ div.cg-shell.portal-container {
   font-size: 13px !important;
 }
 
-/* Campos de formulário, Auth e CRUD limpos */
+/* Campos de formulário, Auth e CRUD visualmente abertos e legíveis */
 .portal-container .form-input,
 .portal-container .form-select,
 .portal-container .auth-form-input,
+.portal-container .sub-aba-input,
+.portal-container .sub-aba-select,
+.portal-container .definicoes-input,
 .portal-container .definicoes-select,
 .portal-container .gestor-search-input {
-  border-radius: 6px !important;
+  border-radius: 8px !important;
+  border: 1px solid #cbd5e1 !important;
+  background-color: var(--portal-input-bg) !important;
+  color: var(--portal-input-text) !important;
   box-shadow: none !important;
-  font-size: 13.5px !important;
-  height: 38px !important;
-  min-height: 38px !important;
+  font-size: 14.5px !important;
+  line-height: 1.45 !important;
+  padding: 10px 16px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+}
+
+.portal-theme-preto .form-input,
+.portal-theme-preto .form-select,
+.portal-theme-preto .auth-form-input,
+.portal-theme-preto .sub-aba-input,
+.portal-theme-preto .sub-aba-select,
+.portal-theme-preto .definicoes-input,
+.portal-theme-preto .definicoes-select,
+.portal-theme-preto .gestor-search-input {
+  border-color: #334155 !important;
+}
+
+.portal-container .form-textarea,
+.portal-container .sub-aba-textarea {
+  border-radius: 8px !important;
+  border: 1px solid #cbd5e1 !important;
+  background-color: var(--portal-input-bg) !important;
+  color: var(--portal-input-text) !important;
+  box-shadow: none !important;
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+  padding: 12px 16px !important;
+  min-height: 112px !important;
+}
+
+.portal-theme-preto .form-textarea,
+.portal-theme-preto .sub-aba-textarea {
+  border-color: #334155 !important;
 }
 
 .portal-container .auth-form-input {
-  padding-left: 36px !important;
+  padding-left: 44px !important;
 }
 
 .portal-container .auth-input-icon {
-  left: 11px !important;
+  left: 14px !important;
+}
+
+.portal-container .form-group,
+.portal-container .auth-form-group,
+.portal-container .sub-aba-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px !important;
+  margin-bottom: 4px;
 }
 
 .portal-container .form-group label,
-.portal-container .auth-form-group label {
-  font-size: 12.5px !important;
+.portal-container .auth-form-group label,
+.portal-container .sub-aba-form-field label {
+  font-size: 13.5px !important;
   font-weight: 600 !important;
-  margin-bottom: 5px !important;
-  color: var(--portal-text-main);
+  margin-bottom: 0 !important;
+  color: var(--portal-text-main) !important;
+}
+
+.portal-container .form-grid-2,
+.portal-container .vaga-section-grid {
+  gap: 20px 24px !important;
+}
+
+.portal-container .form-section-card,
+.portal-container .consulta-search-box {
+  padding: 28px 32px !important;
+  margin-bottom: 24px !important;
+  border-radius: 10px !important;
 }
 
 .portal-container .form-input:focus,
 .portal-container .form-select:focus,
+.portal-container .form-textarea:focus,
 .portal-container .auth-form-input:focus {
   border-color: #c32026 !important;
-  box-shadow: 0 0 0 2px rgba(195, 32, 38, 0.16) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(195, 32, 38, 0.12) !important;
 }
 
-/* Autenticação do candidato compacta e natural */
+/* Autenticação do candidato espaçosa e aberta */
 .auth-standalone-container {
-  padding: 12px 0 24px !important;
+  padding: 16px 0 32px !important;
   align-items: flex-start !important;
 }
 
 .auth-wrapper-card {
-  max-width: 660px !important;
+  max-width: 720px !important;
   width: 100% !important;
   min-height: auto !important;
-  padding: 24px 26px !important;
-  border-radius: 8px !important;
+  padding: 32px 36px !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
 }
 
@@ -863,8 +930,24 @@ div.cg-shell.portal-container {
   color: #ffffff !important;
 }
 
-/* Pills / Badges planos */
-.filter-tab-btn,
+/* Pills / Badges planos (sem brilho difuso vermelho) */
+.portal-container .filter-tabs-bar {
+  border-radius: 9999px !important;
+  padding: 4px !important;
+  background: var(--portal-card-bg) !important;
+  border: 1px solid var(--portal-border) !important;
+  box-shadow: none !important;
+  gap: 4px !important;
+}
+
+.portal-container .filter-tab-btn {
+  border-radius: 9999px !important;
+  padding: 8px 18px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
 .auth-segmented-btn,
 .gestor-tab-pill,
 .auth-demo-pill,
@@ -873,11 +956,26 @@ div.cg-shell.portal-container {
   box-shadow: none !important;
 }
 
+.portal-container .filter-tab-btn.active,
+.portal-theme-claro .filter-tab-btn.active,
+.portal-theme-preto .filter-tab-btn.active,
+.portal-theme-claro .auth-segmented-btn.active,
+.portal-theme-preto .auth-segmented-btn.active,
 .filter-tab-btn.active,
 .auth-segmented-btn.active {
   background: #c32026 !important;
+  border: 1px solid #c32026 !important;
   border-color: #c32026 !important;
   color: #ffffff !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+}
+
+.cg-pub-intro .btn-vaga-candidatar,
+.module-page-header .btn-vaga-candidatar,
+.cg-btn-pill {
+  border-radius: 9999px !important;
+  padding: 10px 22px !important;
 }
 
 /* ============ AUTH GESTOR ESTILO CELL GUARD ============ */
@@ -1052,8 +1150,7 @@ div.cg-shell.portal-container {
   box-shadow: none !important;
 }
 
-/* Consistência CRUD para formulários, stepper, vagas, filtros e definições */
-.vaga-form-section,
+/* Consistência CRUD aberta para formulários, stepper, vagas, filtros e definições */
 .stepper-header,
 .vaga-card,
 .definicoes-nav-bar,
@@ -1066,36 +1163,60 @@ div.cg-shell.portal-container {
   background-image: none !important;
 }
 
+.modal-content-card {
+  max-width: 880px !important;
+  width: min(880px, 95vw) !important;
+}
+
 .vaga-form-section {
-  padding: 16px !important;
-  margin-bottom: 14px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--portal-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0 24px 0 !important;
+  margin-bottom: 24px !important;
+}
+
+.portal-theme-preto .vaga-form-section {
+  background: transparent !important;
+  border-bottom-color: #24344d !important;
+}
+
+.vaga-form-section-header {
+  border-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 16px !important;
 }
 
 .vaga-form-section-badge {
-  border-radius: 4px !important;
+  border-radius: 6px !important;
   background: #0f2042 !important;
-  width: 24px !important;
-  height: 24px !important;
+  width: 26px !important;
+  height: 26px !important;
   font-size: 12px !important;
 }
 
-.sub-aba-input,
-.sub-aba-select,
-.sub-aba-textarea,
-.gestor-filter-select-group select,
-.definicoes-input,
-.definicoes-select {
-  border-radius: 6px !important;
-  border: 1px solid var(--portal-input-border) !important;
-  box-shadow: none !important;
-  font-size: 13px !important;
+.sub-aba-add-input-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
 }
 
-.sub-aba-input,
-.sub-aba-select,
+.sub-aba-btn-add {
+  height: 46px !important;
+  padding: 0 18px !important;
+  border-radius: 8px !important;
+}
+
 .gestor-filter-select-group select {
-  height: 36px !important;
-  min-height: 36px !important;
+  border-radius: 8px !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: none !important;
+  font-size: 14px !important;
+  height: 42px !important;
+  min-height: 42px !important;
 }
 
 .sub-aba-input:focus,
@@ -1104,7 +1225,7 @@ div.cg-shell.portal-container {
 .gestor-filter-select-group select:focus {
   border-color: #c32026 !important;
   outline: none !important;
-  box-shadow: 0 0 0 2px rgba(195, 32, 38, 0.16) !important;
+  box-shadow: 0 0 0 3px rgba(195, 32, 38, 0.12) !important;
 }
 
 .step-circle {
@@ -1181,9 +1302,9 @@ div.cg-shell.portal-container {
 }
 
 .cg-public-header-inner {
-  max-width: 1180px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 28px;
   height: 68px;
   display: flex;
   align-items: center;
@@ -1334,9 +1455,9 @@ div.cg-shell.portal-container {
 .cg-public-main {
   flex: 1;
   width: 100%;
-  max-width: 1040px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 36px 24px 56px;
+  padding: 36px 28px 60px;
 }
 
 /* Cabeçalho editorial limpo nas páginas do portal */
@@ -1579,5 +1700,15 @@ div.cg-shell.portal-container {
 
   .cg-vaga-secondary-actions {
     justify-content: flex-start;
+  }
+
+  .portal-container .form-grid-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .portal-container .form-section-card,
+  .portal-container .consulta-search-box,
+  .auth-wrapper-card {
+    padding: 20px 18px !important;
   }
 }

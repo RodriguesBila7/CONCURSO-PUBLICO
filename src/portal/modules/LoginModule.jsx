@@ -1,38 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  User, 
-  Lock, 
-  Mail, 
-  Eye, 
-  EyeOff, 
-  CheckCircle2, 
-  AlertCircle, 
-  FileText, 
-  Bell, 
-  Edit3, 
-  LogOut, 
-  ArrowRight, 
+import {
+  User,
+  Lock,
+  Mail,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  FileText,
+  Bell,
+  Edit3,
+  LogOut,
+  ArrowRight,
   ArrowLeft,
-  Printer, 
-  KeyRound, 
-  CreditCard, 
-  Hash, 
-  Phone, 
-  LogIn, 
+  Printer,
+  KeyRound,
+  CreditCard,
+  Hash,
+  Phone,
+  LogIn,
   UserPlus,
   ShieldCheck,
   X
 } from 'lucide-react';
-import { 
-  validarBI, 
-  validarNUIT, 
-  validarTelefoneMZ, 
+import {
+  validarBI,
+  validarNUIT,
+  validarTelefoneMZ,
   formatTelefoneMZInput,
   evaluatePasswordStrength,
   PROVINCIAS_MOCAMBIQUE,
   PROVINCIAS_GEOGRAFICAS,
   getStoredCandidaturas,
-  detectCandidateGender 
+  detectCandidateGender
 } from '../mockData';
 import ComprovativoInscricaoDocument from '../components/ComprovativoInscricaoDocument';
 import { apiFetch, setSessionToken } from '../api';
@@ -62,9 +62,9 @@ const GoogleIcon = ({ size = 20 }) => (
 // Identificador de Cliente Oficial Google OAuth 2.0 (Google Cloud Console)
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '229936381403-mv01f156evsld892af1735a7vvijjalg.apps.googleusercontent.com';
 
-export default function LoginModule({ 
-  currentUser, 
-  onLoginSuccess, 
+export default function LoginModule({
+  currentUser,
+  onLoginSuccess,
   onUserUpdate,
   onLogout,
   navigate,
@@ -442,16 +442,16 @@ export default function LoginModule({
         <div className="module-page-header">
           <div className="module-page-title-group">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-              <div style={{ 
-                width: '48px', 
-                height: '48px', 
-                borderRadius: '50%', 
-                backgroundColor: currentUser.authProvider === 'google' ? '#1a73e8' : '#0f2042', 
-                color: '#ffffff', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                fontSize: '1.3rem', 
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '50%',
+                backgroundColor: currentUser.authProvider === 'google' ? '#1a73e8' : '#0f2042',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.3rem',
                 fontWeight: 900,
                 position: 'relative',
                 overflow: 'hidden'
@@ -467,15 +467,15 @@ export default function LoginModule({
                   currentUser.name ? currentUser.name.charAt(0) : 'C'
                 )}
                 {currentUser.authProvider === 'google' && (
-                  <span style={{ 
-                    position: 'absolute', 
-                    bottom: '0', 
-                    right: '0', 
-                    background: '#ffffff', 
-                    borderRadius: '50%', 
-                    padding: '2px', 
-                    display: 'flex', 
-                    alignItems: 'center', 
+                  <span style={{
+                    position: 'absolute',
+                    bottom: '0',
+                    right: '0',
+                    background: '#ffffff',
+                    borderRadius: '50%',
+                    padding: '2px',
+                    display: 'flex',
+                    alignItems: 'center',
                     justifyContent: 'center',
                     boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
                   }}>
@@ -597,7 +597,7 @@ export default function LoginModule({
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {userCandidaturas.map((c, i) => (
-                      <div 
+                      <div
                         key={i}
                         style={{
                           border: '1px solid var(--portal-border)',
@@ -655,7 +655,7 @@ export default function LoginModule({
                             }
 
                             return (
-                              <span 
+                              <span
                                 style={{
                                   backgroundColor: badgeBg,
                                   color: badgeColor,
@@ -957,7 +957,7 @@ export default function LoginModule({
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: '1rem' }}>
+            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
               <label>Nome Completo <span style={{ color: '#c32026' }}>*</span></label>
               <div className="auth-input-group">
                 <span className="auth-input-icon">
@@ -974,7 +974,7 @@ export default function LoginModule({
               {regErrors.nome && <span className="form-error-msg">{regErrors.nome}</span>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem', marginBottom: '1rem' }}>
+            <div className="form-grid-2" style={{ marginBottom: '1.25rem' }}>
               <div className="form-group">
                 <label>Bilhete de Identidade (BI) <span style={{ color: '#c32026' }}>*</span></label>
                 <div className="auth-input-group">
@@ -1012,7 +1012,7 @@ export default function LoginModule({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem', marginBottom: '1rem' }}>
+            <div className="form-grid-2" style={{ marginBottom: '1.25rem' }}>
               <div className="form-group">
                 <label>Correio Eletrónico <span style={{ color: '#c32026' }}>*</span></label>
                 <div className="auth-input-group">
@@ -1051,7 +1051,7 @@ export default function LoginModule({
                         setTimeout(() => {
                           try {
                             e.target.setSelectionRange(5, 16);
-                          } catch {}
+                          } catch { }
                         }, 20);
                       }
                     }}
@@ -1062,7 +1062,7 @@ export default function LoginModule({
             </div>
 
             {/* SELECÇÃO DE PALAVRA-PASSE COM MEDIDOR DE NÍVEL DE SEGURANÇA */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem', marginBottom: '1.4rem' }}>
+            <div className="form-grid-2" style={{ marginBottom: '1.5rem' }}>
               <div className="form-group">
                 <label>Palavra-passe <span style={{ color: '#c32026' }}>*</span></label>
                 <div className="auth-input-group">
@@ -1100,12 +1100,12 @@ export default function LoginModule({
                         </span>
                       </div>
                       <div className="pwd-strength-track">
-                        <div 
-                          className="pwd-strength-fill" 
-                          style={{ 
-                            width: `${strength.percent}%`, 
-                            backgroundColor: strength.color 
-                          }} 
+                        <div
+                          className="pwd-strength-fill"
+                          style={{
+                            width: `${strength.percent}%`,
+                            backgroundColor: strength.color
+                          }}
                         />
                       </div>
                       <span className="pwd-strength-feedback" style={{ color: strength.color }}>
@@ -1165,8 +1165,8 @@ export default function LoginModule({
             </div>
 
             {regErrors.geral && (
-              <div style={{ marginBottom: '1rem', padding: '0.7rem 0.9rem', backgroundColor: 'rgba(239, 68, 68, 0.08)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '6px', fontSize: '0.84rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+              <div style={{ marginBottom: '1.1rem', padding: '0.8rem 1rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '10px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle size={17} style={{ flexShrink: 0 }} />
                 <span>{regErrors.geral}</span>
               </div>
             )}
@@ -1184,11 +1184,12 @@ export default function LoginModule({
 
         {/* ABA 3: RECUPERAR SENHA */}
         {authTab === 'forgot' && (
-          <div style={{ width: '100%' }}>
+          <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }}>
             <div className="auth-header-block">
-              <h3 className="auth-header-title">Recuperar Palavra-passe</h3>
+              <span className="auth-header-badge">Segurança & Acesso</span>
+              <h3 className="auth-header-title">Recuperação de Palavra-passe</h3>
               <p className="auth-header-sub">
-                Confirme por Google ou informe o seu correio eletrónico registado.
+                Restabeleça o acesso à sua conta através da confirmação oficial da Google ou por correio eletrónico.
               </p>
             </div>
 
@@ -1431,15 +1432,15 @@ export default function LoginModule({
 
         {/* MODAL DO COMPROVATIVO OFICIAL DE CANDIDATURA */}
         {comprovativoModalCandidato && (
-          <div 
-            className="comprovativo-modal-overlay" 
+          <div
+            className="comprovativo-modal-overlay"
             onClick={(e) => {
               if (e.target === e.currentTarget) setComprovativoModalCandidato(null);
             }}
           >
             <div className="comprovativo-modal-container">
-              <ComprovativoInscricaoDocument 
-                candidato={comprovativoModalCandidato} 
+              <ComprovativoInscricaoDocument
+                candidato={comprovativoModalCandidato}
                 onClose={() => setComprovativoModalCandidato(null)}
                 showActions={true}
               />

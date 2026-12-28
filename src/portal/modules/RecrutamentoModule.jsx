@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  Briefcase, 
-  Calendar, 
-  MapPin, 
-  Users, 
-  FileText, 
-  Download, 
-  X, 
-  ArrowRight, 
-  Search, 
-  ShieldCheck, 
-  Award, 
+import {
+  Briefcase,
+  Calendar,
+  MapPin,
+  Users,
+  FileText,
+  Download,
+  X,
+  ArrowRight,
+  Search,
+  ShieldCheck,
+  Award,
   Printer,
   ChevronRight,
   AlertCircle,
@@ -30,12 +30,12 @@ import {
   FileCheck,
   Lock
 } from 'lucide-react';
-import { 
-  INITIAL_VAGAS, 
-  getStoredVagas, 
-  saveStoredVagas, 
-  createStoredVaga, 
-  updateStoredVaga, 
+import {
+  INITIAL_VAGAS,
+  getStoredVagas,
+  saveStoredVagas,
+  createStoredVaga,
+  updateStoredVaga,
   deleteStoredVaga,
   isPrazoSubmissaoExpirado,
   formatarDataLimiteExtenso,
@@ -48,8 +48,8 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
   // Determinar se o utilizador autenticado possui perfil de Gestor / Júri
   const isGestor = Boolean(
     currentUser && (
-      currentUser.role === 'admin' || 
-      currentUser.role === 'gestor' || 
+      currentUser.role === 'admin' ||
+      currentUser.role === 'gestor' ||
       currentUser.isGestor === true
     )
   );
@@ -58,14 +58,14 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
   const [vagas, setVagas] = useState(() => getStoredVagas());
   const [filterStatus, setFilterStatus] = useState('todos'); // 'todos' | 'aberto' | 'encerrado'
   const [searchTerm, setSearchTerm] = useState('');
-  
+
   // Sub-Aba Modal State: null | VagaObject
   const [selectedVagaModal, setSelectedVagaModal] = useState(null);
   const [modalMode, setModalMode] = useState('view'); // 'view' | 'edit' | 'create'
-  
+
   // Confirmação de Exclusão dentro da sub-aba
   const [isDeletingConfirm, setIsDeletingConfirm] = useState(false);
-  
+
   // Formulário CRUD da Vaga / Concurso
   const [vagaForm, setVagaForm] = useState({
     id: '',
@@ -149,6 +149,19 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
     setSelectedVagaModal(vaga);
     setModalMode('edit');
     setIsDeletingConfirm(false);
+    setVagaForm({
+      ...vaga,
+      requisitosGerais: Array.isArray(vaga.requisitosGerais) ? [...vaga.requisitosGerais] : [],
+      requisitosEspecificos: Array.isArray(vaga.requisitosEspecificos) ? [...vaga.requisitosEspecificos] : [],
+      fasesConcurso: Array.isArray(vaga.fasesConcurso) ? [...vaga.fasesConcurso] : []
+    });
+  };
+
+  // Abrir sub-aba para Eliminar Vaga
+  const handleOpenVagaDelete = (vaga) => {
+    setSelectedVagaModal(vaga);
+    setModalMode('view');
+    setIsDeletingConfirm(true);
     setVagaForm({
       ...vaga,
       requisitosGerais: Array.isArray(vaga.requisitosGerais) ? [...vaga.requisitosGerais] : [],
@@ -300,12 +313,18 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
     }
   };
 
+  const isConcursoAberto = (vaga) => vaga.status === 'Aberto' && !isPrazoSubmissaoExpirado(vaga.dataLimite);
+
   // Filtragem de vagas para visualização
   const filteredVagas = vagas.filter(vaga => {
-    const matchStatus = filterStatus === 'todos' || vaga.status.toLowerCase() === filterStatus.toLowerCase();
+    const abertoActual = isConcursoAberto(vaga);
+    const matchStatus =
+      filterStatus === 'todos' ||
+      (filterStatus === 'aberto' && abertoActual) ||
+      (filterStatus === 'encerrado' && !abertoActual);
     const matchSearch = vaga.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        vaga.carreira.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        (vaga.codigoEdital && vaga.codigoEdital.toLowerCase().includes(searchTerm.toLowerCase()));
+      vaga.carreira.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (vaga.codigoEdital && vaga.codigoEdital.toLowerCase().includes(searchTerm.toLowerCase()));
     return matchStatus && matchSearch;
   });
 
@@ -331,8 +350,8 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
     <div className="module-page-container">
       {/* FEEDBACK TOAST FLUTUANTE */}
       {toastMessage && (
-        <div 
-          className={`toast-notification toast-${toastMessage.type}`} 
+        <div
+          className={`toast-notification toast-${toastMessage.type}`}
           style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 9999999 }}
         >
           {toastMessage.type === 'success' && <CheckCircle2 size={18} color="#22c55e" />}
@@ -398,27 +417,27 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
             className={`filter-tab-btn ${filterStatus === 'aberto' ? 'active' : ''}`}
             onClick={() => setFilterStatus('aberto')}
           >
-            <span>Abertos ({vagas.filter(v => v.status === 'Aberto').length})</span>
+            <span>Abertos ({vagas.filter(isConcursoAberto).length})</span>
           </button>
           <button
             type="button"
             className={`filter-tab-btn ${filterStatus === 'encerrado' ? 'active' : ''}`}
             onClick={() => setFilterStatus('encerrado')}
           >
-            <span>Encerrados ({vagas.filter(v => v.status === 'Encerrado').length})</span>
+            <span>Encerrados ({vagas.filter(v => !isConcursoAberto(v)).length})</span>
           </button>
         </div>
 
         {/* Input de Pesquisa */}
-        <div style={{ position: 'relative', width: '300px', maxWidth: '100%' }}>
-          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--portal-text-muted)' }} />
+        <div style={{ position: 'relative', flex: '1 1 280px', maxWidth: '380px' }}>
+          <Search size={17} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--portal-text-muted)' }} />
           <input
             type="text"
             className="form-input"
             placeholder="Pesquisar carreira ou aviso..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ paddingLeft: '2.35rem' }}
+            style={{ paddingLeft: '42px' }}
           />
         </div>
       </div>
@@ -523,16 +542,28 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                     </button>
 
                     {isGestor && (
-                      <button
-                        type="button"
-                        className="cg-vaga-link-btn"
-                        onClick={() => handleOpenVagaEdit(vaga)}
-                        style={{ color: '#c32026', fontWeight: 600 }}
-                        title="Área Administrativa: Editar concurso e quotas"
-                      >
-                        <Edit3 size={13} />
-                        <span>Editar</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="cg-vaga-link-btn"
+                          onClick={() => handleOpenVagaEdit(vaga)}
+                          style={{ color: '#0f2042', fontWeight: 600 }}
+                          title="Editar concurso e quotas"
+                        >
+                          <Edit3 size={13} />
+                          <span>Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="cg-vaga-link-btn"
+                          onClick={() => handleOpenVagaDelete(vaga)}
+                          style={{ color: '#c32026', fontWeight: 600 }}
+                          title="Excluir concurso"
+                        >
+                          <Trash2 size={13} />
+                          <span>Excluir</span>
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -547,8 +578,8 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
           (CREATE, READ, UPDATE, DELETE + MOVIMENTAÇÃO E RESIZE)
           ======================================================== */}
       {selectedVagaModal && typeof document !== 'undefined' && createPortal(
-        <div 
-          className="modal-overlay" 
+        <div
+          className="modal-overlay"
           onClick={(e) => {
             // Fecha apenas se clicou no backdrop, não no interior da sub-aba
             if (e.target === e.currentTarget) {
@@ -556,8 +587,8 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
             }
           }}
         >
-          <DraggableSubAba 
-            className="modal-content-card" 
+          <DraggableSubAba
+            className="modal-content-card"
             moveHandleLabel={isGestor ? "Mover Sub-Aba de Gestão da Vaga" : "Mover Sub-Aba • Requisitos do Concurso"}
             onClose={() => setSelectedVagaModal(null)}
           >
@@ -687,8 +718,8 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
               <div className="sub-aba-view-mode">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--portal-border)', paddingBottom: '1.2rem', marginBottom: '1.5rem' }}>
                   <div>
-                    <span 
-                      className={`vaga-badge-status ${selectedVagaModal.status === 'Aberto' ? 'vaga-status-aberto' : 'vaga-status-encerrado'}`} 
+                    <span
+                      className={`vaga-badge-status ${selectedVagaModal.status === 'Aberto' ? 'vaga-status-aberto' : 'vaga-status-encerrado'}`}
                       style={{ marginBottom: '0.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                     >
                       {selectedVagaModal.status === 'Aberto' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
@@ -701,7 +732,7 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                       {selectedVagaModal.carreira} • {selectedVagaModal.regime}
                     </p>
                   </div>
-                  
+
                   {isGestor && (
                     <button
                       type="button"
@@ -874,7 +905,7 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                 {/* ========================================================
                     FORMULÁRIO DE GESTÃO ORGANIZADO POR SECÇÕES INSTITUCIONAIS
                     ======================================================== */}
-                
+
                 {/* SECÇÃO 1: IDENTIFICAÇÃO OFICIAL E RAMO DO SERNIC */}
                 <div className="vaga-form-section">
                   <div className="vaga-form-section-header">
@@ -1223,14 +1254,14 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
           5. MODAL DE VISUALIZAÇÃO E DOWNLOAD DO EDITAL OFICIAL
           ======================================================== */}
       {viewEditalModal && typeof document !== 'undefined' && createPortal(
-        <div 
-          className="modal-overlay" 
+        <div
+          className="modal-overlay"
           onClick={(e) => {
             if (e.target === e.currentTarget) setViewEditalModal(null);
           }}
         >
-          <DraggableSubAba 
-            className="comprovativo-print-modal" 
+          <DraggableSubAba
+            className="comprovativo-print-modal"
             moveHandleLabel="Mover Documento Oficial"
             onClose={() => setViewEditalModal(null)}
           >

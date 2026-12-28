@@ -219,15 +219,13 @@ export default function ConsultaModule({ currentUser }) {
 
   return (
     <div className="module-page-container">
-      {/* 1. CABEÇALHO DO MÓDULO */}
-      <div className="module-page-header">
-        <div className="module-page-title-group">
-          <h2>
-            <Search size={20} color="#c32026" />
-            Consulta de Candidaturas
-          </h2>
-          <p>
-            Pesquisa individual de processos e listas públicas homologadas.
+      {/* 1. CABEÇALHO DO MÓDULO (INSPIRAÇÃO MATOLA) */}
+      <div className="cg-pub-intro">
+        <div>
+          <span className="cg-pub-kicker">Consulta Oficial · SERNIC</span>
+          <h1 className="cg-pub-title">Consulta de Candidaturas</h1>
+          <p className="cg-pub-lead">
+            Verifique o estado do seu processo por n.º de candidatura e BI ou consulte as pautas públicas.
           </p>
         </div>
 
@@ -238,16 +236,14 @@ export default function ConsultaModule({ currentUser }) {
             className={`filter-tab-btn ${activeTab === 'individual' ? 'active' : ''}`}
             onClick={() => setActiveTab('individual')}
           >
-            <Search size={15} />
-            <span>Pesquisa por Candidato</span>
+            <span>Pesquisa Individual</span>
           </button>
           <button
             type="button"
             className={`filter-tab-btn ${activeTab === 'listas' ? 'active' : ''}`}
             onClick={() => setActiveTab('listas')}
           >
-            <FileText size={15} />
-            <span>Listas Públicas Publicadas</span>
+            <span>Listas Publicadas</span>
           </button>
         </div>
       </div>
@@ -292,9 +288,9 @@ export default function ConsultaModule({ currentUser }) {
               <button
                 type="submit"
                 className="btn-vaga-candidatar"
-                style={{ height: '44px', width: '100%', marginBottom: '2px' }}
+                style={{ height: '46px', width: '100%', borderRadius: '9999px' }}
               >
-                <Search size={18} />
+                <Search size={17} />
                 <span>Consultar</span>
               </button>
             </form>
