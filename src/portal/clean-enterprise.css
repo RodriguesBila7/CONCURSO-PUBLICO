@@ -101,10 +101,13 @@ h1, h2, h3, h4, .font-display {
 }
 
 /* ============ SHELL ESTILO CELL GUARD COM CORES SERNIC ============ */
-.cg-shell {
-  display: flex;
-  min-height: 100vh;
-  width: 100%;
+.cg-shell,
+.cg-shell.portal-container {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  min-height: 100vh !important;
+  width: 100% !important;
   background-color: var(--portal-bg);
   color: var(--portal-text-main);
 }
@@ -112,13 +115,17 @@ h1, h2, h3, h4, .font-display {
 .cg-sidebar {
   width: 244px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  min-height: 100vh;
   background-color: #0f2042;
   color: #f8fafc;
   display: flex;
   flex-direction: column;
   border-right: 1px solid #1a2f5c;
   transition: width 0.15s ease;
-  position: relative;
+  z-index: 45;
 }
 
 .portal-theme-preto .cg-sidebar {
@@ -690,7 +697,7 @@ h1, h2, h3, h4, .font-display {
   font-size: 13px !important;
 }
 
-/* Campos de formulário limpos */
+/* Campos de formulário, Auth e CRUD limpos */
 .portal-container .form-input,
 .portal-container .form-select,
 .portal-container .auth-form-input,
@@ -699,6 +706,24 @@ h1, h2, h3, h4, .font-display {
   border-radius: 6px !important;
   box-shadow: none !important;
   font-size: 13.5px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+}
+
+.portal-container .auth-form-input {
+  padding-left: 36px !important;
+}
+
+.portal-container .auth-input-icon {
+  left: 11px !important;
+}
+
+.portal-container .form-group label,
+.portal-container .auth-form-group label {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  margin-bottom: 5px !important;
+  color: var(--portal-text-main);
 }
 
 .portal-container .form-input:focus,
@@ -706,6 +731,132 @@ h1, h2, h3, h4, .font-display {
 .portal-container .auth-form-input:focus {
   border-color: #c32026 !important;
   box-shadow: 0 0 0 2px rgba(195, 32, 38, 0.16) !important;
+}
+
+/* Autenticação do candidato compacta e natural */
+.auth-standalone-container {
+  padding: 12px 0 24px !important;
+  align-items: flex-start !important;
+}
+
+.auth-wrapper-card {
+  max-width: 660px !important;
+  width: 100% !important;
+  min-height: auto !important;
+  padding: 24px 26px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.auth-segmented-tabs {
+  border-radius: 6px !important;
+  padding: 4px !important;
+  margin-bottom: 18px !important;
+  background-color: var(--portal-card-inner) !important;
+  border: 1px solid var(--portal-border) !important;
+}
+
+.auth-segmented-btn {
+  border-radius: 5px !important;
+  padding: 7px 10px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.auth-header-block {
+  text-align: left !important;
+  margin-bottom: 14px !important;
+}
+
+.auth-header-badge {
+  display: none !important;
+}
+
+.auth-header-title {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  margin-bottom: 2px !important;
+}
+
+.auth-header-sub {
+  font-size: 13px !important;
+}
+
+.btn-google-auth {
+  height: 38px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--portal-border) !important;
+  background: var(--portal-card-bg) !important;
+  color: var(--portal-text-main) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.btn-google-auth:hover:not(:disabled) {
+  background: var(--portal-card-inner) !important;
+  border-color: #94a3b8 !important;
+}
+
+.auth-or-divider {
+  margin: 12px 0 !important;
+  font-size: 12px !important;
+}
+
+/* Dashboard, Funil, Vagas e CRUD sem ruído visual */
+.gestor-panel-card,
+.gestor-funnel-full-card,
+.gestor-filters-bar,
+.gestor-table-wrapper,
+.gestor-quick-card-banner,
+.gestor-prov-chip,
+.vaga-card,
+.sub-aba-crud-toolbar,
+.sub-aba-candidato-header-bar {
+  border-radius: 8px !important;
+  border: 1px solid var(--portal-border) !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+.gestor-panel-header,
+.gestor-funnel-header {
+  background: var(--portal-card-inner) !important;
+  border-bottom: 1px solid var(--portal-border) !important;
+  padding: 12px 16px !important;
+}
+
+.gestor-funnel-icon-wrap {
+  background: #0f2042 !important;
+  border-radius: 6px !important;
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.gestor-progress-bar-fill {
+  background: #c32026 !important;
+  background-image: none !important;
+}
+
+.live-dot {
+  display: none !important;
+}
+
+.sub-aba-mode-btn,
+.sub-aba-btn-action,
+.btn-vaga-detalhes,
+.gestor-btn-outline {
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+.sub-aba-mode-btn.active {
+  background: #c32026 !important;
+  border-color: #c32026 !important;
+  color: #ffffff !important;
 }
 
 /* Pills / Badges planos */
@@ -897,13 +1048,83 @@ h1, h2, h3, h4, .font-display {
   box-shadow: none !important;
 }
 
+/* Consistência CRUD para formulários, stepper, vagas, filtros e definições */
+.vaga-form-section,
+.stepper-header,
+.vaga-card,
+.definicoes-nav-bar,
+.gestor-pagination-bar,
+.consulta-result-card,
+.consulta-search-box {
+  border-radius: 8px !important;
+  border: 1px solid var(--portal-border) !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+.vaga-form-section {
+  padding: 16px !important;
+  margin-bottom: 14px !important;
+}
+
+.vaga-form-section-badge {
+  border-radius: 4px !important;
+  background: #0f2042 !important;
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 12px !important;
+}
+
+.sub-aba-input,
+.sub-aba-select,
+.sub-aba-textarea,
+.gestor-filter-select-group select,
+.definicoes-input,
+.definicoes-select {
+  border-radius: 6px !important;
+  border: 1px solid var(--portal-input-border) !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+}
+
+.sub-aba-input,
+.sub-aba-select,
+.gestor-filter-select-group select {
+  height: 36px !important;
+  min-height: 36px !important;
+}
+
+.sub-aba-input:focus,
+.sub-aba-select:focus,
+.sub-aba-textarea:focus,
+.gestor-filter-select-group select:focus {
+  border-color: #c32026 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(195, 32, 38, 0.16) !important;
+}
+
+.step-circle {
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+.stepper-step.active .step-circle,
+.stepper-step.completed .step-circle {
+  background: #c32026 !important;
+  border-color: #c32026 !important;
+}
+
 @media (max-width: 900px) {
-  .cg-shell {
-    flex-direction: column;
+  .cg-shell,
+  .cg-shell.portal-container {
+    flex-direction: column !important;
   }
 
   .cg-sidebar,
   .cg-sidebar.collapsed {
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
     width: 100%;
     border-right: 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);

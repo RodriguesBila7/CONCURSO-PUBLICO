@@ -751,11 +751,11 @@ export default function CandidaturaModule({
       <div className="module-page-header">
         <div className="module-page-title-group">
           <h2>
-            <FileText size={26} color="#c59b27" />
-            Formulário de Candidatura-SERNIC
+            <FileText size={20} color="#c32026" />
+            Nova Candidatura
           </h2>
           <p>
-            Preencha todos os campos obrigatórios. Pode salvar o seu rascunho e continuar a qualquer momento.
+            Preencha as etapas obrigatórias ou guarde um rascunho.
           </p>
         </div>
 

@@ -2800,7 +2800,7 @@ export default function GestorPortalModule({
               </div>
               <div className="gestor-kpi-value">{stats.total}</div>
               <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Total global • Ver Lista Completa ➔</span>
+                <span className="gestor-kpi-sub">Total global</span>
               </div>
             </div>
 
@@ -2819,7 +2819,7 @@ export default function GestorPortalModule({
               </div>
               <div className="gestor-kpi-value text-warning">{stats.analise}</div>
               <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Validação documental • Ver Candidatos ➔</span>
+                <span className="gestor-kpi-sub">Validação documental</span>
               </div>
             </div>
 
@@ -2838,7 +2838,7 @@ export default function GestorPortalModule({
               </div>
               <div className="gestor-kpi-value text-info">{stats.entrevista}</div>
               <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Aprovados fase 1 • Ver Convocados ➔</span>
+                <span className="gestor-kpi-sub">Aprovados na 1.ª fase</span>
               </div>
             </div>
 
@@ -2857,7 +2857,7 @@ export default function GestorPortalModule({
               </div>
               <div className="gestor-kpi-value text-success">{stats.admitidos}</div>
               <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Provimento efetivo • Ver Admitidos ➔</span>
+                <span className="gestor-kpi-sub">Provimento efectivo</span>
               </div>
             </div>
 
@@ -2876,7 +2876,7 @@ export default function GestorPortalModule({
               </div>
               <div className="gestor-kpi-value text-warning">{stats.suplentes}</div>
               <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Reserva • Ver Suplentes ➔</span>
+                <span className="gestor-kpi-sub">Lista de reserva</span>
               </div>
             </div>
 
@@ -2895,7 +2895,7 @@ export default function GestorPortalModule({
               </div>
               <div className="gestor-kpi-value text-danger">{stats.excluidos}</div>
               <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Com fundamentação • Ver Excluídos ➔</span>
+                <span className="gestor-kpi-sub">Com fundamentação</span>
               </div>
             </div>
           </div>
@@ -2997,11 +2997,8 @@ export default function GestorPortalModule({
               </div>
 
               <div className="gestor-funnel-header-tags">
-                <span className="funnel-badge-live">
-                  <span className="live-dot" /> Sincronização em Tempo Real
-                </span>
                 <span className="funnel-badge-count">
-                  {stats.total} Candidaturas Processadas
+                  {stats.total} Candidaturas
                 </span>
               </div>
             </div>

@@ -836,12 +836,11 @@ export default function LoginModule({
 
         {/* ABA 1: INICIAR SESSÃO */}
         {authTab === 'login' && (
-          <form onSubmit={handleLogin} style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }}>
+          <form onSubmit={handleLogin} style={{ width: '100%' }}>
             <div className="auth-header-block">
-              <span className="auth-header-badge">Autenticação Oficial</span>
-              <h3 className="auth-header-title">Área do Candidato</h3>
+              <h3 className="auth-header-title">Iniciar Sessão</h3>
               <p className="auth-header-sub">
-                Aceda com as suas credenciais para gerir os seus processos no SERNIC.
+                Aceda à sua conta de candidato.
               </p>
             </div>
 
@@ -854,11 +853,11 @@ export default function LoginModule({
                 onClick={() => triggerRealGoogleAuth('auth')}
               >
                 <GoogleIcon />
-                <span>{googleLoading ? 'A confirmar com a Google...' : 'Continuar com o Google'}</span>
+                <span>{googleLoading ? 'A confirmar com Google...' : 'Continuar com Google'}</span>
               </button>
 
               <div className="auth-or-divider">
-                <span>ou utilize a sua conta SERNIC / NUIT</span>
+                <span>ou</span>
               </div>
             </div>
 
@@ -933,12 +932,11 @@ export default function LoginModule({
 
         {/* ABA 2: CRIAR CONTA */}
         {authTab === 'register' && (
-          <form onSubmit={handleRegister} style={{ maxWidth: '840px', margin: '0 auto', width: '100%' }}>
+          <form onSubmit={handleRegister} style={{ width: '100%' }}>
             <div className="auth-header-block">
-              <span className="auth-header-badge">Novo Registo</span>
               <h3 className="auth-header-title">Criar Conta de Candidato</h3>
               <p className="auth-header-sub">
-                Preencha os dados oficiais para submeter e gerir as suas candidaturas.
+                Preencha os seus dados para submeter candidaturas.
               </p>
             </div>
 
@@ -951,11 +949,11 @@ export default function LoginModule({
                 onClick={() => triggerRealGoogleAuth('auth')}
               >
                 <GoogleIcon />
-                <span>{googleLoading ? 'A confirmar com a Google...' : 'Cadastrar com Conta Google (Acesso Imediato)'}</span>
+                <span>{googleLoading ? 'A confirmar com Google...' : 'Continuar com Google'}</span>
               </button>
 
               <div className="auth-or-divider">
-                <span>ou preencha os seus dados manualmente</span>
+                <span>ou preencha manualmente</span>
               </div>
             </div>
 
@@ -1167,8 +1165,8 @@ export default function LoginModule({
             </div>
 
             {regErrors.geral && (
-              <div style={{ marginBottom: '1.1rem', padding: '0.8rem 1rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '10px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertCircle size={17} style={{ flexShrink: 0 }} />
+              <div style={{ marginBottom: '1rem', padding: '0.7rem 0.9rem', backgroundColor: 'rgba(239, 68, 68, 0.08)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '6px', fontSize: '0.84rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
                 <span>{regErrors.geral}</span>
               </div>
             )}
@@ -1178,20 +1176,19 @@ export default function LoginModule({
               className="btn-auth-primary"
               disabled={isSubmitting}
             >
-              <UserPlus size={18} />
-              <span>{isSubmitting ? 'A Criar Conta...' : 'Criar Conta & Entrar'}</span>
+              <UserPlus size={16} />
+              <span>{isSubmitting ? 'A criar conta...' : 'Criar Conta'}</span>
             </button>
           </form>
         )}
 
         {/* ABA 3: RECUPERAR SENHA */}
         {authTab === 'forgot' && (
-          <div style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }}>
+          <div style={{ width: '100%' }}>
             <div className="auth-header-block">
-              <span className="auth-header-badge">Segurança & Acesso</span>
-              <h3 className="auth-header-title">Recuperação de Palavra-passe</h3>
+              <h3 className="auth-header-title">Recuperar Palavra-passe</h3>
               <p className="auth-header-sub">
-                Restabeleça o acesso à sua conta através da confirmação oficial da Google ou por correio eletrónico.
+                Confirme por Google ou informe o seu correio eletrónico registado.
               </p>
             </div>
 

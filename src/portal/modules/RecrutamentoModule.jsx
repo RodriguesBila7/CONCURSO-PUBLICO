@@ -346,26 +346,24 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
       <div className="module-page-header">
         <div className="module-page-title-group">
           <h2>
-            <Briefcase size={26} color="#c59b27" />
-            Concursos e Vagas Abertas • SERNIC 2026
+            <Briefcase size={20} color="#c32026" />
+            Recrutamento e Vagas
           </h2>
           <p>
-            Consulte os editais oficiais, categorias de carreira, requisitos específicos e faça a gestão profissional das quotas.
+            Concursos abertos, requisitos e avisos oficiais • SERNIC 2026
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          {/* BOTÃO PARA CRIAR NOVA VAGA (CRUD: CREATE) - RESTRITO AO GESTOR */}
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
           {isGestor && (
             <button
               type="button"
               className="gestor-action-btn primary"
               onClick={handleOpenNovaVaga}
-              style={{ padding: '0.65rem 1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800 }}
               title="Acesso de Gestor: Criar nova vaga ou aviso oficial"
             >
-              <PlusCircle size={18} />
-              <span>Lançar Novo Concurso / Vaga</span>
+              <PlusCircle size={15} />
+              <span>Novo Concurso</span>
             </button>
           )}
 
@@ -379,10 +377,10 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                 navigate('/portal-recrutamento/candidatura');
               }
             }}
-            style={{ width: 'auto', padding: '0.65rem 1.3rem' }}
+            style={{ width: 'auto', padding: '0.5rem 1rem' }}
           >
-            <FileText size={18} />
-            <span>Formulário de Candidatura</span>
+            <FileText size={15} />
+            <span>Candidatura</span>
           </button>
         </div>
       </div>
@@ -433,19 +431,21 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
       {/* 3. LISTA DE VAGAS */}
       <div className="vagas-list">
         {filteredVagas.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--portal-text-muted)', background: 'var(--portal-card-bg)', borderRadius: '16px', border: '1px solid var(--portal-border)' }}>
-            <AlertCircle size={44} color="#94a3b8" style={{ margin: '0 auto 1rem auto' }} />
-            <h4 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--portal-text-main)' }}>Nenhum concurso encontrado</h4>
-            <p style={{ marginBottom: '1.2rem' }}>Tente ajustar os termos de pesquisa ou clique abaixo para criar um novo concurso.</p>
-            <button
-              type="button"
-              className="gestor-action-btn primary"
-              onClick={handleOpenNovaVaga}
-              style={{ margin: '0 auto' }}
-            >
-              <PlusCircle size={16} />
-              <span>Lançar Novo Concurso Oficial</span>
-            </button>
+          <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--portal-text-muted)', background: 'var(--portal-card-bg)', borderRadius: '8px', border: '1px solid var(--portal-border)' }}>
+            <AlertCircle size={36} color="#94a3b8" style={{ margin: '0 auto 0.75rem auto' }} />
+            <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--portal-text-main)' }}>Nenhum concurso encontrado</h4>
+            <p style={{ marginBottom: '1rem', fontSize: '13px' }}>Ajuste os filtros ou pesquise por outro termo.</p>
+            {isGestor && (
+              <button
+                type="button"
+                className="gestor-action-btn primary"
+                onClick={handleOpenNovaVaga}
+                style={{ margin: '0 auto' }}
+              >
+                <PlusCircle size={15} />
+                <span>Novo Concurso</span>
+              </button>
+            )}
           </div>
         ) : (
           filteredVagas.map((vaga) => {
@@ -601,7 +601,7 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                     onClick={() => setModalMode('view')}
                   >
                     <Eye size={14} />
-                    <span>Visualização (Read)</span>
+                    <span>Detalhes</span>
                   </button>
                   <button
                     type="button"
@@ -609,7 +609,7 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                     onClick={() => setModalMode(modalMode === 'create' ? 'create' : 'edit')}
                   >
                     <Edit3 size={14} />
-                    <span>{modalMode === 'create' ? 'Criar Nova Vaga' : 'Editar Dados (Update)'}</span>
+                    <span>{modalMode === 'create' ? 'Nova Vaga' : 'Editar'}</span>
                   </button>
                 </div>
 

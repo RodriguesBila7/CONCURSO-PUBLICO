@@ -223,11 +223,11 @@ export default function ConsultaModule({ currentUser }) {
       <div className="module-page-header">
         <div className="module-page-title-group">
           <h2>
-            <Search size={26} color="#c59b27" />
-            Consulta de Candidaturas & Listas Oficiais • SERNIC
+            <Search size={20} color="#c32026" />
+            Consulta de Candidaturas
           </h2>
           <p>
-            Acompanhe o estado do seu processo em tempo real ou consulte as pautas e editais de admitidos e convocados.
+            Pesquisa individual de processos e listas públicas homologadas.
           </p>
         </div>
 
