@@ -2,9 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   Briefcase,
   FileText,
-  Search,
-  User,
-  Home,
   ShieldCheck,
   MapPin,
   LogOut,
@@ -22,7 +19,9 @@ import {
   GraduationCap,
   Palette,
   Globe,
-  Settings
+  Settings,
+  Menu,
+  X
 } from 'lucide-react';
 import sernicLogo from '../assets/sernic-logo.png';
 import './portal.css';
@@ -48,6 +47,7 @@ export default function PortalLayout({
   });
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -117,96 +117,147 @@ export default function PortalLayout({
               : currentUser.nuit || (currentUser.role === 'admin' ? 'Gestor' : 'Candidato')
     : 'Visitante';
 
+  const publicNavItems = [
+    { label: 'Início', path: '/portal-recrutamento', activePath: '/portal-recrutamento' },
+    { label: 'Concursos', path: '/portal-recrutamento/recrutamento', activePath: '/portal-recrutamento/recrutamento' },
+    {
+      label: 'Candidatura',
+      path: currentUser ? '/portal-recrutamento/candidatura' : '/portal-recrutamento/login',
+      activePath: '/portal-recrutamento/candidatura'
+    },
+    { label: 'Consulta', path: '/portal-recrutamento/consulta', activePath: '/portal-recrutamento/consulta' },
+    {
+      label: currentUser ? 'Área Pessoal' : 'Iniciar Sessão',
+      path: '/portal-recrutamento/login',
+      activePath: '/portal-recrutamento/login'
+    }
+  ];
+
+  const handlePublicNavigate = (targetPath) => {
+    setIsMobileMenuOpen(false);
+    navigate(targetPath);
+  };
+
+  if (!isGestorRoute) {
+    return (
+      <div className={`cg-public-shell portal-container portal-theme-${portalTheme}`}>
+        <header className="cg-public-header">
+          <div className="cg-public-header-inner">
+            <button
+              type="button"
+              className="cg-public-brand"
+              onClick={() => handlePublicNavigate('/portal-recrutamento')}
+              title="Página Inicial do Portal SERNIC"
+            >
+              <img src={sernicLogo} alt="Logótipo Oficial do SERNIC" className="cg-public-brand-logo" />
+              <div>
+                <div className="cg-public-brand-title">SERNIC</div>
+                <div className="cg-public-brand-sub">Concursos Públicos · 2026</div>
+              </div>
+            </button>
+
+            <nav className="cg-public-nav-pill" aria-label="Navegação Principal do Portal">
+              {publicNavItems.map((item) => (
+                <button
+                  key={item.activePath}
+                  type="button"
+                  className={`cg-public-nav-link ${isNavActive(item.activePath) ? 'active' : ''}`}
+                  onClick={() => handlePublicNavigate(item.path)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="cg-public-actions">
+              {isGestorUser && (
+                <button
+                  type="button"
+                  className="cg-public-utility-btn primary"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleSelectGestorTab('dashboard');
+                  }}
+                >
+                  <ShieldCheck size={14} />
+                  <span>Painel de Gestor</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="cg-public-utility-btn"
+                onClick={togglePortalTheme}
+                title={`Alternar tema visual (Actual: ${portalTheme === 'claro' ? 'Claro' : 'Escuro'})`}
+              >
+                {portalTheme === 'claro' ? <Moon size={14} /> : <Sun size={14} />}
+                <span>{portalTheme === 'claro' ? 'Escuro' : 'Claro'}</span>
+              </button>
+
+              {currentUser && (
+                <button
+                  type="button"
+                  className="cg-public-utility-btn"
+                  onClick={() => (onLogout ? onLogout() : navigate('/'))}
+                  title="Terminar sessão"
+                  aria-label="Sair"
+                >
+                  <LogOut size={14} />
+                  <span>Sair</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="cg-public-mobile-toggle"
+                onClick={() => setIsMobileMenuOpen(prev => !prev)}
+                aria-label={isMobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+                aria-expanded={isMobileMenuOpen}
+              >
+                {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+              </button>
+            </div>
+          </div>
+
+          {isMobileMenuOpen && (
+            <nav className="cg-public-mobile-drawer" aria-label="Menu Móvel do Portal">
+              {publicNavItems.map((item) => (
+                <button
+                  key={item.activePath}
+                  type="button"
+                  className={`cg-public-nav-link ${isNavActive(item.activePath) ? 'active' : ''}`}
+                  onClick={() => handlePublicNavigate(item.path)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
+        </header>
+
+        <main className="cg-public-main">{children}</main>
+
+        <PortalFooter navigate={navigate} />
+      </div>
+    );
+  }
+
   return (
     <div className={`cg-shell portal-container portal-theme-${portalTheme}`}>
       <aside className={`cg-sidebar ${isSidebarCollapsed ? 'collapsed' : ''}`} aria-label="Menu Lateral do Portal">
         <div
           className="cg-brand"
-          onClick={() => navigate(isGestorRoute ? '/portal-gestor' : '/portal-recrutamento')}
-          title="Ir para a página principal"
+          onClick={() => navigate('/portal-gestor')}
+          title="Ir para o painel principal"
         >
           <img src={sernicLogo} alt="Logótipo Oficial do SERNIC" className="cg-brand-logo" />
           <div className="cg-brand-text">
             <div className="cg-brand-title">SERNIC</div>
-            <div className="cg-brand-sub">
-              {isGestorRoute ? 'Gestão e Júri · 2026' : 'Recrutamento · 2026'}
-            </div>
+            <div className="cg-brand-sub">Gestão e Júri · 2026</div>
           </div>
         </div>
 
-        {!isGestorRoute && (
-          <nav className="cg-nav" aria-label="Menu de Navegação do Candidato">
-            <div className="cg-nav-section-label">Portal</div>
-
-            <button
-              type="button"
-              className={`cg-nav-btn ${isNavActive('/portal-recrutamento') ? 'active' : ''}`}
-              onClick={() => navigate('/portal-recrutamento')}
-              title="Página Inicial"
-            >
-              <Home size={16} />
-              <span className="cg-nav-label">Início</span>
-            </button>
-
-            <button
-              type="button"
-              className={`cg-nav-btn ${isNavActive('/portal-recrutamento/recrutamento') ? 'active' : ''}`}
-              onClick={() => navigate('/portal-recrutamento/recrutamento')}
-              title="Vagas e Editais"
-            >
-              <Briefcase size={16} />
-              <span className="cg-nav-label">Recrutamento</span>
-            </button>
-
-            <button
-              type="button"
-              className={`cg-nav-btn ${isNavActive('/portal-recrutamento/candidatura') ? 'active' : ''}`}
-              onClick={() => navigate(currentUser ? '/portal-recrutamento/candidatura' : '/portal-recrutamento/login')}
-              title="Formulário de Candidatura"
-            >
-              <FileText size={16} />
-              <span className="cg-nav-label">Candidatura</span>
-            </button>
-
-            <button
-              type="button"
-              className={`cg-nav-btn ${isNavActive('/portal-recrutamento/consulta') ? 'active' : ''}`}
-              onClick={() => navigate('/portal-recrutamento/consulta')}
-              title="Consultar Estado e Listas"
-            >
-              <Search size={16} />
-              <span className="cg-nav-label">Consulta</span>
-            </button>
-
-            <button
-              type="button"
-              className={`cg-nav-btn ${isNavActive('/portal-recrutamento/login') ? 'active' : ''}`}
-              onClick={() => navigate('/portal-recrutamento/login')}
-              title="Área Pessoal"
-            >
-              <User size={16} />
-              <span className="cg-nav-label">{currentUser ? 'Área Pessoal' : 'Login'}</span>
-            </button>
-
-            {isGestorUser && (
-              <>
-                <div className="cg-nav-section-label">Administração</div>
-                <button
-                  type="button"
-                  className="cg-nav-btn"
-                  onClick={() => handleSelectGestorTab('dashboard')}
-                  title="Aceder ao Painel Administrativo"
-                >
-                  <ShieldCheck size={16} />
-                  <span className="cg-nav-label">Painel de Gestor</span>
-                </button>
-              </>
-            )}
-          </nav>
-        )}
-
-        {isGestorRoute && (
-          <nav className="cg-nav" aria-label="Menu de Navegação do Gestor">
+        <nav className="cg-nav" aria-label="Menu de Navegação do Gestor">
             <button
               type="button"
               className={`cg-nav-btn ${gestorTab === 'dashboard' ? 'active' : ''}`}
@@ -400,8 +451,7 @@ export default function PortalLayout({
                 </button>
               </div>
             )}
-          </nav>
-        )}
+        </nav>
 
         <div className="cg-sidebar-footer">
           {currentUser && (

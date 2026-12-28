@@ -365,9 +365,6 @@ export default function ConsultaModule({ currentUser }) {
                       alt={searchResult.nomeCompleto}
                       className="consulta-avatar-round"
                     />
-                    <span className="consulta-ai-badge" title="Biometria Facial Homologada">
-                      <ShieldCheck size={11} />
-                    </span>
                   </div>
 
                   <div>
@@ -390,9 +387,6 @@ export default function ConsultaModule({ currentUser }) {
                       </span>
                       <span style={{ fontSize: '0.84rem', color: 'var(--portal-text-muted)' }}>
                         Protocolo: <strong>{searchResult.codigoCandidatura}</strong>
-                      </span>
-                      <span className="biometric-chip-verified">
-                        <ShieldCheck size={12} /> Foto Homologada ({detectCandidateGender(searchResult) === 'Feminino' ? 'Candidata' : 'Candidato'})
                       </span>
                     </div>
 

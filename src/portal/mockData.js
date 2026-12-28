@@ -218,7 +218,7 @@ export const INITIAL_LISTAS_PUBLICADAS = [
   }
 ];
 
-// Fotografias Oficiais Tipo Passe com Análise de Rosto e Iluminação (SERNIC VisionAI)
+// Fotografias Tipo Passe de Referência (Candidatos)
 export const CANDIDATO_PHOTOS_MALE = [
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
   'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
@@ -258,7 +258,7 @@ export function getDefaultValidacaoFacial(status = 'Em análise') {
     expressaoNeutra: true,
     resolucaoHd: true,
     dataVerificacao: '2026-10-15T09:30:00Z',
-    motorIa: 'SERNIC VisionAI v3.4 (Biometria Facial)'
+    verificacao: 'Verificação Documental Padrão'
   };
 }
 

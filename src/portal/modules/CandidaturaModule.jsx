@@ -1171,24 +1171,19 @@ export default function CandidaturaModule({
                   </button>
                 );
               })}
-              {/* Doc 4: Fotografia Obrigatória com Biometria e Análise Facial */}
+              {/* Doc 4: Fotografia Tipo Passe Obrigatória */}
               <div 
                 className={`doc-upload-box biometric-upload-card ${formData.docsAnexados.fotoDoc ? 'uploaded' : ''} ${isPrazoExpirado ? 'disabled-expired' : ''}`}
                 style={{ gridColumn: 'span 2' }}
               >
                 <div className="biometric-form-inner">
                   <div className="biometric-form-preview-col">
-                    <div className="biometric-form-avatar-frame">
+                    <div className="cg-photo-standard-frame">
                       <img 
                         src={formData.fotoPreviewUrl || getCandidatePhotoUrl(formData.genero, 0)} 
-                        alt="Fotografia do Candidato" 
-                        className="biometric-form-avatar-img"
+                        alt="Fotografia Tipo Passe do Candidato" 
+                        className="cg-photo-standard-img"
                       />
-                      <div className="hud-corner top-left" />
-                      <div className="hud-corner top-right" />
-                      <div className="hud-corner bottom-left" />
-                      <div className="hud-corner bottom-right" />
-                      <div className="hud-crosshair" />
                     </div>
                     <button
                       type="button"
@@ -1204,50 +1199,46 @@ export default function CandidaturaModule({
                           fotoPreviewUrl: nextUrl,
                           docsAnexados: {
                             ...prev.docsAnexados,
-                            fotoDoc: { name: `Foto_Passe_Biometrica_${nextIdx + 1}.jpg`, size: '1.5 MB', date: 'Recente' }
+                            fotoDoc: { name: `Foto_Passe_${nextIdx + 1}.jpg`, size: '1.5 MB', date: 'Recente' }
                           }
                         }));
-                        if (onNotify) onNotify('success', 'Fotografia alterada com validação facial instantânea.');
+                        if (onNotify) onNotify('success', 'Fotografia tipo passe actualizada.');
                       }}
                     >
                       <Camera size={13} />
-                      <span>Alternar Fotografia Homologada</span>
+                      <span>Alterar Fotografia</span>
                     </button>
                   </div>
 
                   <div className="biometric-form-info-col">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.4rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <ShieldCheck size={18} color="#b45309" />
+                        <Camera size={18} color="#c32026" />
                         <strong style={{ fontSize: '0.98rem', color: 'var(--portal-text-main)' }}>
                           Fotografia Tipo Passe (3x4) <span style={{ color: '#c32026' }}>*</span>
                         </strong>
                       </div>
-                      <span className="biometric-ai-tag">
-                        <CheckCircle2 size={13} /> Conformidade Biométrica: 98%
+                      <span className="cg-badge cg-badge-neutral">
+                        <CheckCircle2 size={12} color="#16a34a" /> Obrigatória
                       </span>
                     </div>
 
-                    <p style={{ fontSize: '0.8rem', color: 'var(--portal-text-muted)', marginBottom: '0.8rem' }}>
-                      A fotografia é <strong>estritamente obrigatória</strong> e analisada pelo motor de inteligência artificial do concurso para garantia de integridade, enquadramento facial ICAO 9303 e iluminação.
+                    <p style={{ fontSize: '0.84rem', color: 'var(--portal-text-muted)', marginBottom: '0.8rem', lineHeight: 1.5 }}>
+                      A fotografia é obrigatória para a identificação oficial do candidato na ficha de inscrição e nas provas presenciais.
                     </p>
 
                     <div className="biometric-checks-pills">
                       <div className="bio-check-pill success">
-                        <UserCheck size={13} color="#2563eb" />
-                        <span>Gênero IA: <strong>{formData.genero === 'Feminino' ? 'Feminino (Mulher • Convocada)' : 'Masculino (Homem • Convocado)'}</strong></span>
+                        <UserCheck size={13} color="#0f2042" />
+                        <span>Género registado: <strong>{formData.genero || 'Masculino'}</strong></span>
                       </div>
                       <div className="bio-check-pill success">
-                        <Sun size={13} color="#f59e0b" />
-                        <span>Iluminação: <strong>97% Equilibrada (Sem sombras)</strong></span>
+                        <CheckCircle2 size={13} color="#16a34a" />
+                        <span>Formato: <strong>Tipo passe (3x4)</strong></span>
                       </div>
                       <div className="bio-check-pill success">
-                        <ShieldCheck size={13} color="#16a34a" />
-                        <span>Rosto: <strong>100% Centralizado</strong></span>
-                      </div>
-                      <div className="bio-check-pill success">
-                        <Eye size={13} color="#2563eb" />
-                        <span>Fundo: <strong>Neutro Homologado</strong></span>
+                        <CheckCircle2 size={13} color="#16a34a" />
+                        <span>Fundo: <strong>Neutro e nítido</strong></span>
                       </div>
                     </div>
 

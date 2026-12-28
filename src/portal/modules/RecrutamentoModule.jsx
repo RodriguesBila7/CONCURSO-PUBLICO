@@ -342,15 +342,13 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
         </div>
       )}
 
-      {/* 1. CABEÇALHO DO MÓDULO */}
-      <div className="module-page-header">
-        <div className="module-page-title-group">
-          <h2>
-            <Briefcase size={20} color="#c32026" />
-            Recrutamento e Vagas
-          </h2>
-          <p>
-            Concursos abertos, requisitos e avisos oficiais • SERNIC 2026
+      {/* 1. CABEÇALHO DO MÓDULO (INSPIRAÇÃO MATOLA) */}
+      <div className="cg-pub-intro">
+        <div>
+          <span className="cg-pub-kicker">Recrutamento · Editais Oficiais</span>
+          <h1 className="cg-pub-title">Concursos Públicos</h1>
+          <p className="cg-pub-lead">
+            Consulte os concursos abertos, prazos legais de submissão e requisitos estatutários por carreira.
           </p>
         </div>
 
@@ -377,7 +375,7 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                 navigate('/portal-recrutamento/candidatura');
               }
             }}
-            style={{ width: 'auto', padding: '0.5rem 1rem' }}
+            style={{ width: 'auto', padding: '0.55rem 1.25rem', borderRadius: '9999px' }}
           >
             <FileText size={15} />
             <span>Candidatura</span>
@@ -393,48 +391,45 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
             className={`filter-tab-btn ${filterStatus === 'todos' ? 'active' : ''}`}
             onClick={() => setFilterStatus('todos')}
           >
-            <Briefcase size={15} />
-            <span>Todas as Vagas ({vagas.length})</span>
+            <span>Todos ({vagas.length})</span>
           </button>
           <button
             type="button"
             className={`filter-tab-btn ${filterStatus === 'aberto' ? 'active' : ''}`}
             onClick={() => setFilterStatus('aberto')}
           >
-            <CheckCircle2 size={15} />
-            <span>Abertas ({vagas.filter(v => v.status === 'Aberto').length})</span>
+            <span>Abertos ({vagas.filter(v => v.status === 'Aberto').length})</span>
           </button>
           <button
             type="button"
             className={`filter-tab-btn ${filterStatus === 'encerrado' ? 'active' : ''}`}
             onClick={() => setFilterStatus('encerrado')}
           >
-            <Clock size={15} />
-            <span>Encerradas ({vagas.filter(v => v.status === 'Encerrado').length})</span>
+            <span>Encerrados ({vagas.filter(v => v.status === 'Encerrado').length})</span>
           </button>
         </div>
 
         {/* Input de Pesquisa */}
-        <div style={{ position: 'relative', width: '320px' }}>
-          <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--portal-text-muted)' }} />
+        <div style={{ position: 'relative', width: '300px', maxWidth: '100%' }}>
+          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--portal-text-muted)' }} />
           <input
             type="text"
             className="form-input"
             placeholder="Pesquisar carreira ou aviso..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ paddingLeft: '2.4rem' }}
+            style={{ paddingLeft: '2.35rem' }}
           />
         </div>
       </div>
 
-      {/* 3. LISTA DE VAGAS */}
+      {/* 3. LISTA DE CONCURSOS */}
       <div className="vagas-list">
         {filteredVagas.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--portal-text-muted)', background: 'var(--portal-card-bg)', borderRadius: '8px', border: '1px solid var(--portal-border)' }}>
-            <AlertCircle size={36} color="#94a3b8" style={{ margin: '0 auto 0.75rem auto' }} />
-            <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--portal-text-main)' }}>Nenhum concurso encontrado</h4>
-            <p style={{ marginBottom: '1rem', fontSize: '13px' }}>Ajuste os filtros ou pesquise por outro termo.</p>
+          <div style={{ textAlign: 'center', padding: '2.5rem 1.25rem', color: 'var(--portal-text-muted)', background: 'var(--portal-card-bg)', borderRadius: '8px', border: '1px solid var(--portal-border)' }}>
+            <AlertCircle size={32} color="#94a3b8" style={{ margin: '0 auto 0.75rem auto' }} />
+            <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--portal-text-main)', marginBottom: '0.25rem' }}>Nenhum concurso encontrado</h4>
+            <p style={{ marginBottom: '1rem', fontSize: '13.5px' }}>Ajuste os filtros ou pesquise por outro termo.</p>
             {isGestor && (
               <button
                 type="button"
@@ -452,51 +447,38 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
             const isExpirado = isPrazoSubmissaoExpirado(vaga.dataLimite);
             const isAberto = vaga.status === 'Aberto' && !isExpirado;
             return (
-              <div key={vaga.id} className="vaga-card">
+              <article key={vaga.id} className="vaga-card">
                 <div className="vaga-main-info">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                    <span 
-                      className={`vaga-badge-status ${isAberto ? 'vaga-status-aberto' : 'vaga-status-encerrado'}`}
+                  <div className="cg-vaga-meta-top">
+                    <span
+                      className={`cg-vaga-status ${isAberto ? '' : 'encerrado'}`}
                       style={{ cursor: isGestor ? 'pointer' : 'default' }}
                       onClick={() => isGestor && handleQuickToggleStatus(vaga.id)}
-                      title={isGestor ? "Clique para alternar estado Aberto / Encerrado" : isExpirado ? "Prazo legal de submissão de documentos expirado" : vaga.status}
+                      title={isGestor ? 'Clique para alternar estado Aberto / Encerrado' : isExpirado ? 'Prazo legal de submissão expirado' : vaga.status}
                     >
-                      {isExpirado ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <Clock size={12} /> Prazo Expirado
-                        </span>
-                      ) : (
-                        `${vaga.status}${isGestor ? ' (Clique p/ alternar)' : ''}`
-                      )}
+                      {isExpirado ? 'Prazo Expirado' : vaga.status}
                     </span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--portal-text-muted)', fontFamily: 'monospace' }}>
+                    <span className="cg-vaga-sep" aria-hidden="true" />
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11.5px' }}>
                       {vaga.codigoEdital}
+                    </span>
+                    <span className="cg-vaga-sep" aria-hidden="true" />
+                    <span>
+                      Prazo: <strong>{new Date(vaga.dataLimite).toLocaleDateString('pt-MZ')}</strong>
                     </span>
                   </div>
 
                   <h3 className="vaga-title">{vaga.titulo}</h3>
                   <p className="vaga-carreira">{vaga.carreira}</p>
 
-                  <div className="vaga-meta-grid">
-                    <div className="vaga-meta-item">
-                      <Users size={16} color="#c59b27" />
-                      <span><strong>{vaga.vagas}</strong> vagas autorizadas</span>
-                    </div>
-                    <div className="vaga-meta-item">
-                      <MapPin size={16} color="#c59b27" />
-                      <span>{vaga.local}</span>
-                    </div>
-                    <div className="vaga-meta-item">
-                      <Calendar size={16} color={isExpirado ? '#dc2626' : '#c32026'} />
-                      <span>
-                        Limite: <strong>{new Date(vaga.dataLimite).toLocaleDateString('pt-MZ')}</strong>
-                        {isExpirado && <span style={{ color: '#dc2626', fontWeight: 800, marginLeft: '0.35rem' }}>(Terminado)</span>}
-                      </span>
-                    </div>
+                  <div className="cg-vaga-submeta">
+                    <span><strong>{vaga.vagas}</strong> vagas</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{vaga.local}</span>
                   </div>
                 </div>
 
-                {/* BOTÕES DE AÇÃO NA LINHA DA VAGA */}
+                {/* ACÇÕES DO CONCURSO */}
                 <div className="vaga-actions-group">
                   {isAberto ? (
                     <button
@@ -505,68 +487,56 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                       onClick={() => handleCandidatarClick(vaga)}
                     >
                       <span>Candidatar</span>
-                      <ArrowRight size={16} />
+                      <ArrowRight size={15} />
                     </button>
                   ) : (
                     <button
                       type="button"
                       className="btn-vaga-candidatar"
                       disabled
-                      style={{ opacity: 0.65, cursor: 'not-allowed', background: '#dc2626', borderColor: '#b91c1c' }}
-                      title={`Submissões encerradas: O prazo legal para envio de documentos expirou a ${formatarDataLimiteExtenso(vaga.dataLimite)}`}
+                      style={{ opacity: 0.65, cursor: 'not-allowed', background: '#64748b', borderColor: '#64748b' }}
+                      title={`Submissões encerradas: prazo legal expirado a ${formatarDataLimiteExtenso(vaga.dataLimite)}`}
                     >
                       <Lock size={14} />
-                      <span>Submissões Encerradas</span>
+                      <span>Encerrado</span>
                     </button>
                   )}
 
-                  {/* ABRIR SUB-ABA COMPLETA DE REQUISITOS (PARA CANDIDATO E GESTOR) */}
-                  <button
-                    type="button"
-                    className="btn-vaga-detalhes"
-                    onClick={() => handleOpenVagaView(vaga)}
-                    title="Ver requisitos estatutários e detalhes oficiais"
-                  >
-                    <span>Ver Requisitos</span>
-                    <ChevronRight size={16} />
-                  </button>
-
-                  {/* CAMPO EDITAR VAGA: RESTRITO EXCLUSIVAMENTE AO GESTOR (NÃO APARECE PARA CANDIDATO) */}
-                  {isGestor && (
+                  <div className="cg-vaga-secondary-actions">
                     <button
                       type="button"
-                      className="sub-aba-btn-action gestor-edit-pill"
-                      onClick={() => handleOpenVagaEdit(vaga)}
-                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
-                      title="Área Administrativa: Editar informações e quotas deste concurso"
+                      className="cg-vaga-link-btn"
+                      onClick={() => handleOpenVagaView(vaga)}
+                      title="Ver requisitos estatutários e detalhes oficiais"
                     >
-                      <Edit3 size={13} color="#c32026" />
-                      <span>Editar Vaga (Gestor)</span>
+                      <span>Ver detalhes</span>
+                      <ChevronRight size={14} />
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setViewEditalModal(vaga)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--portal-gold)',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.3rem',
-                      padding: '0.2rem'
-                    }}
-                  >
-                    <Download size={13} color="#c59b27" />
-                    <span>Edital Oficial (PDF)</span>
-                  </button>
+                    <button
+                      type="button"
+                      className="cg-vaga-link-btn"
+                      onClick={() => setViewEditalModal(vaga)}
+                    >
+                      <Download size={13} />
+                      <span>Edital</span>
+                    </button>
+
+                    {isGestor && (
+                      <button
+                        type="button"
+                        className="cg-vaga-link-btn"
+                        onClick={() => handleOpenVagaEdit(vaga)}
+                        style={{ color: '#c32026', fontWeight: 600 }}
+                        title="Área Administrativa: Editar concurso e quotas"
+                      >
+                        <Edit3 size={13} />
+                        <span>Editar</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })
         )}

@@ -1,9 +1,5 @@
 import React from 'react';
 import {
-  Briefcase,
-  FileText,
-  Search,
-  UserCheck,
   ArrowRight,
   ShieldAlert,
   Layers
@@ -20,51 +16,47 @@ export default function PortalHome({ navigate, vagasCount = 4, publishedListsCou
 
   return (
     <div>
-      <div className="cg-page-header">
+      <div className="cg-pub-intro">
         <div>
-          <h1 className="cg-page-title">Portal de Recrutamento</h1>
-          <p className="cg-page-subtitle">
-            Serviço Nacional de Investigação Criminal (SERNIC) • Concurso Público 2026
+          <span className="cg-pub-kicker">Serviço Nacional de Investigação Criminal</span>
+          <h1 className="cg-pub-title">Concursos Públicos de Recrutamento</h1>
+          <p className="cg-pub-lead">
+            Consulte os editais abertos ({vagasCount}), submeta a sua candidatura e acompanhe as listas oficiais ({publishedListsCount} publicações).
           </p>
         </div>
-        {isGestor && (
+
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
             className="cg-btn cg-btn-primary"
-            onClick={() => navigate('/portal-gestor')}
+            style={{ borderRadius: '9999px', padding: '10px 20px', fontSize: '13.5px', fontWeight: 600 }}
+            onClick={() => navigate('/portal-recrutamento/recrutamento')}
           >
-            <Layers size={15} />
-            <span>Painel do Júri</span>
+            <span>Ver Concursos</span>
+            <ArrowRight size={15} />
           </button>
-        )}
+
+          {isGestor && (
+            <button
+              type="button"
+              className="cg-btn"
+              style={{ borderRadius: '9999px', padding: '10px 16px' }}
+              onClick={() => navigate('/portal-gestor')}
+            >
+              <Layers size={15} />
+              <span>Painel do Júri</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {isGestor && (
-        <div className="cg-alert cg-alert-red" style={{ marginBottom: 16 }}>
+        <div className="cg-alert cg-alert-red" style={{ marginBottom: 20 }}>
           <div>
             <strong>Sessão de gestão activa ({currentUser.name}):</strong> está a visualizar o portal público do candidato.
           </div>
         </div>
       )}
-
-      <div className="cg-kpi-grid">
-        <div className="cg-kpi">
-          <div className="cg-kpi-label">Concursos abertos</div>
-          <div className="cg-kpi-value">{vagasCount}</div>
-        </div>
-        <div className="cg-kpi">
-          <div className="cg-kpi-label">Vagas autorizadas</div>
-          <div className="cg-kpi-value">220</div>
-        </div>
-        <div className="cg-kpi">
-          <div className="cg-kpi-label">Ano do concurso</div>
-          <div className="cg-kpi-value">2026</div>
-        </div>
-        <div className="cg-kpi">
-          <div className="cg-kpi-label">Listas publicadas</div>
-          <div className="cg-kpi-value">{publishedListsCount}</div>
-        </div>
-      </div>
 
       <div className="cg-modules-grid">
         <div
@@ -76,18 +68,14 @@ export default function PortalHome({ navigate, vagasCount = 4, publishedListsCou
         >
           <div>
             <div className="cg-panel-head">
-              <div className="cg-panel-title-row">
-                <Briefcase size={16} color="#c32026" />
-                <span>Recrutamento & Vagas</span>
-              </div>
-              <span className="cg-badge cg-badge-neutral">Editais</span>
+              <div className="cg-panel-title-row">Recrutamento e Editais</div>
             </div>
             <p className="cg-panel-desc">
-              Concursos abertos por carreira, requisitos gerais e específicos, prazos e avisos oficiais.
+              Concursos abertos por carreira, requisitos estatutários, prazos e editais oficiais em PDF.
             </p>
           </div>
           <div className="cg-panel-link">
-            <span>Ver concursos</span>
+            <span>Consultar concursos ({vagasCount})</span>
             <ArrowRight size={14} />
           </div>
         </div>
@@ -101,14 +89,10 @@ export default function PortalHome({ navigate, vagasCount = 4, publishedListsCou
         >
           <div>
             <div className="cg-panel-head">
-              <div className="cg-panel-title-row">
-                <FileText size={16} color="#c32026" />
-                <span>Submeter Candidatura</span>
-              </div>
-              <span className="cg-badge cg-badge-red">Inscrição</span>
+              <div className="cg-panel-title-row">Submeter Candidatura</div>
             </div>
             <p className="cg-panel-desc">
-              Inscrição em etapas com anexo documental e emissão do comprovativo de protocolo.
+              Inscrição em etapas com anexo documental e emissão do comprovativo oficial de protocolo.
             </p>
           </div>
           <div className="cg-panel-link">
@@ -126,14 +110,10 @@ export default function PortalHome({ navigate, vagasCount = 4, publishedListsCou
         >
           <div>
             <div className="cg-panel-head">
-              <div className="cg-panel-title-row">
-                <Search size={16} color="#c32026" />
-                <span>Consulta de Estado</span>
-              </div>
-              <span className="cg-badge cg-badge-neutral">Resultados</span>
+              <div className="cg-panel-title-row">Consulta de Estado</div>
             </div>
             <p className="cg-panel-desc">
-              Verificação por n.º de candidatura e BI, convocatórias e listas oficiais publicadas.
+              Verificação por n.º de candidatura e BI, convocatórias e pautas publicadas.
             </p>
           </div>
           <div className="cg-panel-link">
@@ -151,11 +131,7 @@ export default function PortalHome({ navigate, vagasCount = 4, publishedListsCou
         >
           <div>
             <div className="cg-panel-head">
-              <div className="cg-panel-title-row">
-                <UserCheck size={16} color="#c32026" />
-                <span>Área do Candidato</span>
-              </div>
-              <span className="cg-badge cg-badge-neutral">Conta</span>
+              <div className="cg-panel-title-row">Área do Candidato</div>
             </div>
             <p className="cg-panel-desc">
               Acesso autenticado ao histórico de inscrições, dados de contacto e segunda via de comprovativos.

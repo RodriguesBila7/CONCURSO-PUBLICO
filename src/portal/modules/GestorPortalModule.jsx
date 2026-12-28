@@ -3311,7 +3311,7 @@ export default function GestorPortalModule({
                     <tr key={c.codigoCandidatura}>
                       <td>
                         <div className="candidato-cell">
-                          <div className="candidato-avatar-wrap" title={`Biometria: ${c.validacaoFacial?.scoreBiometrico || 98}% • ${c.validacaoFacial?.iluminacao || 'Iluminação Ideal'}`}>
+                          <div className="candidato-avatar-wrap" title={c.nomeCompleto}>
                             <img 
                               src={c.fotoUrl || getCandidatePhotoUrl(c.genero, c.nomeCompleto.length)} 
                               alt={c.nomeCompleto}
@@ -3322,9 +3322,6 @@ export default function GestorPortalModule({
                                 e.target.src = getCandidatePhotoUrl(c.genero, 0);
                               }}
                             />
-                            <span className="candidato-ai-badge" title="Validação facial verificada">
-                              <ShieldCheck size={9} />
-                            </span>
                           </div>
                           <div className="candidato-info">
                             <span className="candidato-nome">{c.nomeCompleto}</span>
@@ -6829,87 +6826,57 @@ export default function GestorPortalModule({
 
             {/* CONTEÚDO DO DOSSIER */}
             <div className="dossier-modal-body">
-              {/* BLOCO BIOMÉTRICO: AUDITORIA FACIAL INTELIGENTE & ILUMINAÇÃO (SERNIC VisionAI) */}
+              {/* FOTOGRAFIA OFICIAL DO CANDIDATO */}
               <div className="dossier-section-block biometric-audit-card">
                 <div className="biometric-audit-header">
                   <div className="biometric-title-group">
-                    <div className="biometric-scanner-icon">
-                      <ShieldCheck size={18} color="#b45309" />
-                    </div>
-                    <div>
-                      <h4 className="dossier-sec-title" style={{ margin: 0, padding: 0, border: 'none' }}>
-                        Validação Facial e Iluminação (Conformidade Biométrica)
-                      </h4>
-                    </div>
+                    <h4 className="dossier-sec-title" style={{ margin: 0, padding: 0, border: 'none' }}>
+                      Fotografia do Candidato (Tipo Passe 3x4)
+                    </h4>
                   </div>
-                  <div className="biometric-score-badge">
-                    <span className="score-num">{selectedDossier.validacaoFacial?.scoreBiometrico || 98}%</span>
-                    <span className="score-lbl">Conformidade IA</span>
-                  </div>
+                  <span className="cg-badge cg-badge-neutral">
+                    {selectedDossier.validacaoFacial?.status === 'Requer Revisão' ? 'Requer Revisão' : 'Anexada'}
+                  </span>
                 </div>
 
                 <div className="biometric-audit-body-grid">
-                  {/* FOTO COM OVERLAY DE SCANNER HUD */}
-                  <div className="biometric-photo-hud-frame">
+                  <div className="cg-photo-standard-frame">
                     <img 
                       src={selectedDossier.fotoUrl || getCandidatePhotoUrl(selectedDossier.genero, selectedDossier.nomeCompleto.length)} 
                       alt={selectedDossier.nomeCompleto}
-                      className="biometric-hud-photo"
+                      className="cg-photo-standard-img"
                     />
-                    <div className="hud-corner top-left" />
-                    <div className="hud-corner top-right" />
-                    <div className="hud-corner bottom-left" />
-                    <div className="hud-corner bottom-right" />
-                    <div className="hud-crosshair" />
-                    <div className="hud-target-oval" />
-                    <div className="hud-live-tag">
-                      <span className="live-dot" /> ROSTO DETECTADO
-                    </div>
                   </div>
 
-                  {/* INDICADORES INTELIGENTES DE ILUMINAÇÃO & ROSTO */}
                   <div className="biometric-metrics-list">
                     <div className="biometric-metric-row">
-                      <span className="metric-name">
-                        <Sun size={14} color="#f59e0b" />
-                        Iluminação & Contraste
-                      </span>
+                      <span className="metric-name">Formato de identificação</span>
                       <div className="metric-status success">
                         <CheckCircle2 size={15} />
-                        <span>{selectedDossier.validacaoFacial?.iluminacaoScore || 97}% Ideal</span>
+                        <span>Tipo Passe (3x4)</span>
                       </div>
                     </div>
 
                     <div className="biometric-metric-row">
-                      <span className="metric-name">
-                        <ShieldCheck size={14} color="#16a34a" />
-                        Enquadramento Facial
-                      </span>
+                      <span className="metric-name">Género registado</span>
                       <div className="metric-status success">
-                        <CheckCircle2 size={15} />
-                        <span>100% Aprovado</span>
+                        <span>{selectedDossier.genero || 'Não informado'}</span>
                       </div>
                     </div>
 
                     <div className="biometric-metric-row">
-                      <span className="metric-name">
-                        <Palette size={14} color="#2563eb" />
-                        Fundo da Fotografia
-                      </span>
+                      <span className="metric-name">Fundo da fotografia</span>
                       <div className="metric-status success">
                         <CheckCircle2 size={15} />
-                        <span>Homologado</span>
+                        <span>Neutro</span>
                       </div>
                     </div>
 
                     <div className="biometric-metric-row">
-                      <span className="metric-name">
-                        <Eye size={14} color="#0284c7" />
-                        Foco, Olhos e Expressão
-                      </span>
+                      <span className="metric-name">Estado documental</span>
                       <div className="metric-status success">
                         <CheckCircle2 size={15} />
-                        <span>Conforme</span>
+                        <span>{selectedDossier.validacaoFacial?.status || 'Aprovada'}</span>
                       </div>
                     </div>
                   </div>
