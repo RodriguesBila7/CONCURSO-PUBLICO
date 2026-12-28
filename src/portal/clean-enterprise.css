@@ -1712,3 +1712,58 @@ div.cg-shell.portal-container {
     padding: 20px 18px !important;
   }
 }
+
+/* ============ ORGANIZAÇÃO VISUAL DAS PALETAS E TEMAS NO PAINEL ============ */
+.theme-color-palette-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  gap: 16px !important;
+}
+
+.theme-color-crud-card {
+  background: var(--portal-card-bg) !important;
+  border: 1px solid var(--portal-border) !important;
+  border-radius: 10px !important;
+  padding: 18px !important;
+  box-shadow: none !important;
+  transition: border-color 0.16s ease !important;
+}
+
+.theme-color-crud-card:hover {
+  border-color: #94a3b8 !important;
+}
+
+.theme-color-crud-card.selected {
+  border-color: #c32026 !important;
+  box-shadow: 0 0 0 1px #c32026 !important;
+}
+
+.theme-color-crud-card .color-swatch-circle {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 9999px !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15) !important;
+}
+
+.theme-btn-activate {
+  border-radius: 9999px !important;
+  padding: 7px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+
+.theme-btn-icon-action {
+  border-radius: 8px !important;
+  height: 34px !important;
+  width: 34px !important;
+}
+
+.theme-mode-choice-card {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  border: 1px solid var(--portal-border) !important;
+}
+
+.theme-mode-choice-card.active {
+  border-color: #c32026 !important;
+}
