@@ -11,7 +11,6 @@ import {
   Printer,
   ShieldAlert,
   FileText,
-  Sparkles,
   ShieldCheck,
   Award,
   FileCheck
@@ -19,20 +18,18 @@ import {
 import { 
   INITIAL_CANDIDATURAS_CONSULTA, 
   INITIAL_LISTAS_PUBLICADAS,
-  getStoredCandidaturas,
   getStoredListasPublicadas,
   getCandidatePhotoUrl,
-  detectCandidateGender,
-  getGenderText
+  detectCandidateGender
 } from '../mockData';
+import { apiFetch } from '../api';
 import DraggableSubAba from '../components/DraggableSubAba';
 import ComprovativoInscricaoDocument from '../components/ComprovativoInscricaoDocument';
 
-export default function ConsultaModule() {
+export default function ConsultaModule({ currentUser }) {
   const [activeTab, setActiveTab] = useState('individual'); // 'individual' | 'listas'
 
-  // Candidaturas e listas persistidas/sincronizadas
-  const [candidaturasList, setCandidaturasList] = useState(() => getStoredCandidaturas());
+  // Listas públicas sincronizadas
   const [listasPublicadas, setListasPublicadas] = useState(() => getStoredListasPublicadas());
 
   // Estado da Pesquisa Individual
@@ -46,14 +43,12 @@ export default function ConsultaModule() {
   const [filterTipoLista, setFilterTipoLista] = useState('todos'); // 'todos' | 'Admitidos' | 'Convocados' | 'Excluídos'
   const [viewListaModal, setViewListaModal] = useState(null);
 
-  // Recarregar dados sincronizados ao focar ou pesquisar
   const refreshData = () => {
-    setCandidaturasList(getStoredCandidaturas());
     setListasPublicadas(getStoredListasPublicadas());
   };
 
-  // Executar Pesquisa Individual
-  const handleSearch = (e) => {
+  // Executar Pesquisa Individual segura no servidor (exige Protocolo + BI ou sessão autenticada)
+  const handleSearch = async (e) => {
     if (e) e.preventDefault();
     setSearchError('');
     refreshData();
@@ -61,26 +56,36 @@ export default function ConsultaModule() {
     const codClean = codigoInput.trim().toUpperCase();
     const biClean = biInput.trim().toUpperCase();
 
-    if (!codClean && !biClean) {
-      setSearchError('Por favor, informe o Número de Candidatura ou o Número do BI.');
+    if (!currentUser && (!codClean || !biClean)) {
+      setSearchError('Por segurança, informe simultaneamente o N.º de Candidatura e o Bilhete de Identidade (BI).');
       setSearchResult(null);
       return;
     }
 
-    const currentList = getStoredCandidaturas();
-    // Procurar nas candidaturas sincronizadas
-    const found = currentList.find(c => {
-      const matchCod = codClean ? c.codigoCandidatura.toUpperCase().includes(codClean) : false;
-      const matchBi = biClean ? c.biNumero.toUpperCase().includes(biClean) : false;
-      return matchCod || matchBi;
-    });
+    const qs = new URLSearchParams();
+    if (codClean) qs.set('codigo', codClean);
+    if (biClean) qs.set('bi', biClean);
 
-    if (found) {
-      setSearchResult(found);
-    } else {
-      setSearchResult(null);
-      setSearchError(`Nenhuma candidatura encontrada com o protocolo "${codClean || biClean}". Verifique os dados introduzidos.`);
+    const res = await apiFetch(`/api/candidaturas/consulta?${qs.toString()}`);
+    if (res.success && res.candidatura) {
+      setSearchResult(res.candidatura);
+      return;
     }
+
+    // Caso o utilizador esteja offline e consulte um dos exemplos estáticos mediante correspondência exacta dupla
+    if (res.status === 0 && codClean && biClean) {
+      const demoFound = INITIAL_CANDIDATURAS_CONSULTA.find(c =>
+        c.codigoCandidatura.toUpperCase() === codClean &&
+        c.biNumero.toUpperCase() === biClean
+      );
+      if (demoFound) {
+        setSearchResult(demoFound);
+        return;
+      }
+    }
+
+    setSearchResult(null);
+    setSearchError(res.message || 'Nenhuma candidatura encontrada com o protocolo e BI fornecidos.');
   };
 
   // Carregar exemplo para teste rápido
@@ -258,7 +263,7 @@ export default function ConsultaModule() {
               Consultar Situação da Candidatura
             </h3>
             <p style={{ fontSize: '0.86rem', color: 'var(--portal-text-muted)', marginBottom: '1.2rem' }}>
-              Introduza o número de candidatura gerado na inscrição (ex: <code>SERNIC-2026-00849</code>) ou o seu número de Bilhete de Identidade (BI).
+              Introduza o número de candidatura gerado na inscrição (ex: <code>SERNIC-2026-00849</code>) e o seu número de Bilhete de Identidade (BI).
             </p>
 
             <form onSubmit={handleSearch} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr)) 160px', gap: '1rem', alignItems: 'end' }}>
@@ -360,8 +365,8 @@ export default function ConsultaModule() {
                       alt={searchResult.nomeCompleto}
                       className="consulta-avatar-round"
                     />
-                    <span className="consulta-ai-badge" title="Biometria Facial e Iluminação Homologadas pelo SERNIC VisionAI">
-                      <Sparkles size={11} />
+                    <span className="consulta-ai-badge" title="Biometria Facial Homologada">
+                      <ShieldCheck size={11} />
                     </span>
                   </div>
 
@@ -513,7 +518,7 @@ export default function ConsultaModule() {
                           <div className="timeline-circle">4</div>
                           <span className="timeline-label">4ª Fase: Entrevista</span>
                           <span className="timeline-subtext">
-                            {isAdmitidoEfetivo ? (isDelibFem ? 'Admitida 🎉' : 'Admitido 🎉') :
+                            {isAdmitidoEfetivo ? (isDelibFem ? 'Admitida' : 'Admitido') :
                              isSuplente ? 'Suplente (Reserva)' :
                              isFase4Reprovado ? (isDelibFem ? 'Reprovada' : 'Reprovado') :
                              candFase === 4 ? 'Convocado' : 'Aguardando'}

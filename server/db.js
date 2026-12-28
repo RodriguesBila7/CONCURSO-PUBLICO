@@ -98,10 +98,43 @@ db.exec(`
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     criada_em INTEGER NOT NULL,
     expira_em INTEGER NOT NULL,
-    ultimo_acesso INTEGER NOT NULL
+    ultimo_acesso INTEGER NOT NULL,
+    ua_hash TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_sessoes_user ON sessoes(user_id);
+
+  CREATE TABLE IF NOT EXISTS login_tentativas (
+    chave TEXT PRIMARY KEY,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    bloqueado_ate INTEGER NOT NULL DEFAULT 0,
+    atualizado_em INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS otp_desafios (
+    identificador TEXT PRIMARY KEY,
+    finalidade TEXT NOT NULL,
+    codigo_hash TEXT NOT NULL,
+    dados_json TEXT,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    expira_em INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS auditoria (
+    id TEXT PRIMARY KEY,
+    data_hora TEXT NOT NULL,
+    operador TEXT NOT NULL,
+    perfil TEXT,
+    acao TEXT NOT NULL,
+    candidato TEXT,
+    estado_anterior TEXT,
+    novo_estado TEXT,
+    motivo TEXT,
+    hash_integridade TEXT,
+    criado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
+
+try { db.exec("ALTER TABLE sessoes ADD COLUMN ua_hash TEXT;"); } catch (_) {}
 
 // Pre-seed default test users if empty
 const countUsers = db.prepare('SELECT COUNT(*) as count FROM users').get();

@@ -13,7 +13,6 @@ import {
   FileCheck, 
   RotateCcw, 
   ShieldCheck,
-  Sparkles,
   Sun,
   Camera,
   Eye,
@@ -46,12 +45,36 @@ import {
 } from '../mockData';
 import sernicLogo from '../../assets/sernic-logo.png';
 import ComprovativoInscricaoDocument from '../components/ComprovativoInscricaoDocument';
+import { apiFetch } from '../api';
 
 const STORAGE_DRAFT_KEY = 'sernic_candidatura_draft_v1';
 
 const MAX_DOC_BYTES = 5 * 1024 * 1024;
 const TIPOS_DOC_PERMITIDOS = ['application/pdf', 'image/jpeg', 'image/png'];
 const EXTENSOES_DOC_PERMITIDAS = /\.(pdf|jpe?g|png)$/i;
+
+// Verifica assinaturas binárias reais (magic bytes) para impedir envio de executáveis/HTML renomeados
+async function verificarAssinaturaBinariaDocumento(file) {
+  try {
+    const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const ext = file.name.toLowerCase();
+    if (ext.endsWith('.pdf')) {
+      const isPdf = header[0] === 0x25 && header[1] === 0x50 && header[2] === 0x44 && header[3] === 0x46; // %PDF
+      return isPdf ? null : 'O ficheiro não corresponde a um documento PDF válido.';
+    }
+    if (ext.endsWith('.jpg') || ext.endsWith('.jpeg')) {
+      const isJpg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+      return isJpg ? null : 'O ficheiro não corresponde a uma imagem JPEG válida.';
+    }
+    if (ext.endsWith('.png')) {
+      const isPng = header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47;
+      return isPng ? null : 'O ficheiro não corresponde a uma imagem PNG válida.';
+    }
+    return 'Formato de ficheiro não suportado.';
+  } catch {
+    return 'Não foi possível validar o conteúdo do ficheiro.';
+  }
+}
 
 const DOCUMENTOS_OBRIGATORIOS = [
   { key: 'biDoc', label: 'Bilhete de Identidade (BI)', erro: 'O documento de identificação (BI/Passaporte) é obrigatório.' },
@@ -98,10 +121,6 @@ export default function CandidaturaModule({
       navigate('/portal-recrutamento/login');
     }
   }, [currentUser, navigate, onNotify]);
-
-  if (!currentUser) {
-    return null;
-  }
 
   // Stepper: 1: Pessoais, 2: Habilitações/Vaga, 3: Contactos, 4: Documentos, 5: Revisão
   const [currentStep, setCurrentStep] = useState(1);
@@ -254,6 +273,10 @@ export default function CandidaturaModule({
   const fileInputRef = useRef(null);
   const pendingDocKeyRef = useRef(null);
 
+  if (!currentUser) {
+    return null;
+  }
+
   const handleFileUpload = (docKey) => {
     if (isPrazoExpirado) {
       const msg = `Submissão Bloqueada: O prazo legal para envio de documentos para "${vagaAtiva?.titulo}" expirou em ${formatarDataLimiteExtenso(vagaAtiva?.dataLimite)}.`;
@@ -271,7 +294,7 @@ export default function CandidaturaModule({
     }
   };
 
-  const handleFileSelected = (e) => {
+  const handleFileSelected = async (e) => {
     const file = e.target.files && e.target.files[0];
     const docKey = pendingDocKeyRef.current;
     pendingDocKeyRef.current = null;
@@ -281,6 +304,13 @@ export default function CandidaturaModule({
     if (erro) {
       setErrors(prev => ({ ...prev, [docKey]: erro }));
       if (onNotify) onNotify('error', erro);
+      return;
+    }
+
+    const erroAssinatura = await verificarAssinaturaBinariaDocumento(file);
+    if (erroAssinatura) {
+      setErrors(prev => ({ ...prev, [docKey]: erroAssinatura }));
+      if (onNotify) onNotify('error', erroAssinatura);
       return;
     }
 
@@ -494,7 +524,13 @@ export default function CandidaturaModule({
     const codigoCandidaturaGerado = `SERNIC-2026-REC-${numeroCandidatoFormatado}`;
     const dataSubmissaoISO = new Date().toISOString();
     const dataSubmissaoFormatada = new Date().toLocaleDateString('pt-MZ') + ' às ' + new Date().toLocaleTimeString('pt-MZ', { hour: '2-digit', minute: '2-digit' });
-    const chaveAuth = 'MZ-SERNIC-AUTH-' + Math.floor(100000 + Math.random() * 900000);
+    const randomArr = new Uint32Array(1);
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(randomArr);
+    } else {
+      randomArr[0] = Date.now() % 900000;
+    }
+    const chaveAuth = 'MZ-SERNIC-AUTH-' + String(100000 + (randomArr[0] % 900000));
 
     const payload = {
       codigoCandidatura: codigoCandidaturaGerado,
@@ -573,62 +609,50 @@ export default function CandidaturaModule({
     };
 
     try {
-      saveStoredCandidaturas([novoCandidato, ...listaAtual]);
-      addStoredAuditoria({
-        acao: 'Nova Inscrição no Concurso',
-        candidato: `${novoCandidato.nomeCompleto} (${novoCandidato.codigoCandidatura})`,
-        estadoAnterior: 'Sem inscrição',
-        novoEstado: 'Submetida (Em Análise Documental)',
-        motivo: `Candidatura n.º ${numeroCandidatoFormatado} submetida para ${novoCandidato.vagaTitulo} (${novoCandidato.provincia})`,
-        operador: 'Sistema SERNIC (Portal do Candidato)'
-      });
-    } catch (err) {
-      console.warn('Erro ao salvar candidatura em localStorage', err);
-    }
-
-    try {
-      const res = await fetch('/api/candidaturas/solicitar', {
+      const data = await apiFetch('/api/candidaturas/solicitar', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, processo: novoCandidato })
+        body: { ...payload, processo: novoCandidato }
       });
-      const data = await res.json();
+
       if (data.success) {
+        const codigoConfirmado = data.codigoCandidatura || codigoFinal;
+        const candidatoConfirmado = {
+          ...(data.processo || novoCandidato),
+          codigoCandidatura: codigoConfirmado
+        };
+        try {
+          saveStoredCandidaturas([candidatoConfirmado, ...listaAtual]);
+          addStoredAuditoria({
+            acao: 'Nova Inscrição no Concurso',
+            candidato: `${candidatoConfirmado.nomeCompleto} (${codigoConfirmado})`,
+            estadoAnterior: 'Sem inscrição',
+            novoEstado: 'Submetida (Em Análise Documental)',
+            motivo: `Candidatura n.º ${numeroCandidatoFormatado} submetida para ${candidatoConfirmado.vagaTitulo} (${candidatoConfirmado.provincia})`,
+            operador: currentUser?.name || 'Portal do Candidato'
+          });
+          localStorage.removeItem(STORAGE_DRAFT_KEY);
+        } catch (err) {
+          console.warn('Erro ao actualizar cache local da candidatura', err);
+        }
+
         setSubmissionSuccess({
-          codigo: data.codigoCandidatura || codigoFinal,
+          codigo: codigoConfirmado,
           numeroCandidato: numeroCandidatoFormatado,
           dados: payload,
           vaga: vagaSelecionada,
           dataTexto: dataSubmissaoFormatada,
           chaveAuth,
-          candidatoCompleto: novoCandidato
+          candidatoCompleto: candidatoConfirmado
         });
+        if (onNotify) onNotify('success', `Candidatura ${codigoConfirmado} registada no servidor oficial!`);
       } else {
-        setSubmissionSuccess({
-          codigo: codigoFinal,
-          numeroCandidato: numeroCandidatoFormatado,
-          dados: payload,
-          vaga: vagaSelecionada,
-          dataTexto: dataSubmissaoFormatada,
-          chaveAuth,
-          candidatoCompleto: novoCandidato
-        });
+        const errMsg = data.message || 'O servidor rejeitou a submissão da candidatura. Verifique a sessão e os dados preenchidos.';
+        if (onNotify) onNotify('error', errMsg);
       }
     } catch {
-      setSubmissionSuccess({
-        codigo: codigoFinal,
-        numeroCandidato: numeroCandidatoFormatado,
-        dados: payload,
-        vaga: vagaSelecionada,
-        dataTexto: dataSubmissaoFormatada,
-        chaveAuth,
-        candidatoCompleto: novoCandidato
-      });
+      if (onNotify) onNotify('error', 'Ligação ao servidor indisponível. Não foi possível registar a candidatura.');
     } finally {
       setIsSubmitting(false);
-      try {
-        localStorage.removeItem(STORAGE_DRAFT_KEY);
-      } catch {}
     }
   };
 
@@ -1194,13 +1218,13 @@ export default function CandidaturaModule({
                   <div className="biometric-form-info-col">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.4rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <Sparkles size={18} color="#c59b27" />
+                        <ShieldCheck size={18} color="#b45309" />
                         <strong style={{ fontSize: '0.98rem', color: 'var(--portal-text-main)' }}>
-                          Fotografia Tipo Passe (3x4) Biometrizada <span style={{ color: '#c32026' }}>*</span>
+                          Fotografia Tipo Passe (3x4) <span style={{ color: '#c32026' }}>*</span>
                         </strong>
                       </div>
                       <span className="biometric-ai-tag">
-                        <CheckCircle2 size={13} /> IA SERNIC: 98% Aprovada
+                        <CheckCircle2 size={13} /> Conformidade Biométrica: 98%
                       </span>
                     </div>
 

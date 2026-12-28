@@ -34,6 +34,22 @@ async function enviarAlteracoes() {
       if (callbacks.onSessaoExpirada) callbacks.onSessaoExpirada();
       return;
     }
+    if (res.status === 403 || res.status === 400) {
+      notificarEstado('erro', res.message || 'Operação bloqueada pelas regras de segurança do servidor.');
+      if (callbacks.onErro) callbacks.onErro(res.message || 'Operação bloqueada pelo servidor.');
+      // Reverte cache local para o último estado confirmado pelo servidor
+      const confirmadoJson = confirmados.get(p.codigoCandidatura);
+      if (confirmadoJson) {
+        try {
+          const restored = JSON.parse(confirmadoJson);
+          const currentLocal = getStoredCandidaturas().map(item =>
+            item.codigoCandidatura === p.codigoCandidatura ? restored : item
+          );
+          saveStoredCandidaturas(currentLocal);
+        } catch {}
+      }
+      return;
+    }
     if (res.success) confirmados.set(p.codigoCandidatura, serializar(p));
     else falhas += 1;
   }
@@ -57,7 +73,14 @@ async function aoEliminar(e) {
   if (!ativo) return;
   const codigo = e.detail?.codigo;
   if (!codigo) return;
-  const res = await apiFetch(`/api/gestor/processos/${encodeURIComponent(codigo)}`, { method: 'DELETE' });
+  if (e.detail?.alreadyDeleted) {
+    confirmados.delete(codigo);
+    return;
+  }
+  const res = await apiFetch(`/api/gestor/processos/${encodeURIComponent(codigo)}`, {
+    method: 'DELETE',
+    body: e.detail?.authorizationToken ? { authorizationToken: e.detail.authorizationToken } : undefined
+  });
   if (res.status === 401) {
     ativo = false;
     if (callbacks.onSessaoExpirada) callbacks.onSessaoExpirada();
@@ -66,7 +89,7 @@ async function aoEliminar(e) {
   if (res.success || res.status === 404) {
     confirmados.delete(codigo);
   } else if (callbacks.onErro) {
-    callbacks.onErro('A eliminação não foi gravada no servidor.');
+    callbacks.onErro(res.message || 'A eliminação não foi autorizada pelo servidor.');
   }
 }
 

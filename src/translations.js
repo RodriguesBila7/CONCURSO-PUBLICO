@@ -52,7 +52,7 @@ export const translations = {
     login_success: 'Autenticação efectuada com sucesso!',
     login_failed: 'Credenciais incorrectas.',
     fill_all_fields: 'Por favor, preencha todos os campos obrigatórios.',
-    demo_tip: 'Dica de teste rápido: NUIT: 100234567 | Senha: sernic2026 (ou use admin / admin123)',
+    demo_tip: 'Introduza o seu NUIT ou nome de utilizador registado e a palavra-passe institucional.',
     
     // Dashboard / Logged in
     welcome_user: 'Bem-vindo(a) ao SERNIC',
@@ -120,7 +120,7 @@ export const translations = {
     login_success: 'Authentication successful!',
     login_failed: 'Incorrect credentials.',
     fill_all_fields: 'Please fill in all mandatory fields.',
-    demo_tip: 'Demo credentials: NUIT: 100234567 | Password: sernic2026 (or admin / admin123)',
+    demo_tip: 'Enter your registered Tax ID (NUIT) or username and institutional password.',
     
     // Dashboard / Logged in
     welcome_user: 'Welcome to SERNIC',

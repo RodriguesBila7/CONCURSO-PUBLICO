@@ -19,6 +19,7 @@ import ConsultaModule from './portal/modules/ConsultaModule';
 import LoginModule from './portal/modules/LoginModule';
 import GestorPortalModule from './portal/modules/GestorPortalModule';
 import GestorLoginPage from './portal/GestorLoginPage';
+import './portal/clean-enterprise.css';
 import { getSessionToken, restaurarSessao, terminarSessao } from './portal/api';
 
 const GESTOR_TABS = ['dashboard', 'inscritos', 'deliberacao', 'pautas', 'vagas', 'auditoria', 'servidor', 'definicoes'];
@@ -130,8 +131,20 @@ export default function App() {
     }, 4500);
   };
 
-  // Load saved preferences from backend SQLite / LocalStorage
+  // Load saved local visitor preferences (and backend defaults if available)
   useEffect(() => {
+    try {
+      const localRaw = localStorage.getItem('sernic_landing_prefs');
+      if (localRaw) {
+        const local = JSON.parse(localRaw);
+        if (local.theme) setThemeMode(local.theme);
+        if (local.customColor) setActiveColor(local.customColor);
+        if (local.language) setLang(local.language);
+        if (typeof local.randomColors === 'boolean') setIsRandomActive(local.randomColors);
+        return;
+      }
+    } catch {}
+
     async function loadSettings() {
       try {
         const res = await fetch('/api/settings');
@@ -149,14 +162,11 @@ export default function App() {
     loadSettings();
   }, []);
 
-  // Save preferences to backend SQLite
+  // Save visitor UI preferences locally without mutating global server config anonymously
   const saveSettings = async (updates) => {
     try {
-      await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates)
-      });
+      const existing = JSON.parse(localStorage.getItem('sernic_landing_prefs') || '{}');
+      localStorage.setItem('sernic_landing_prefs', JSON.stringify({ ...existing, ...updates }));
     } catch {
       // Non-blocking
     }
@@ -444,11 +454,12 @@ export default function App() {
         );
       }
     } else if (cleanPath === '/portal-recrutamento/consulta' || cleanPath === '/consulta') {
-      portalContent = <ConsultaModule navigate={navigate} />;
+      portalContent = <ConsultaModule navigate={navigate} currentUser={currentUser} />;
     } else if (cleanPath === '/portal-recrutamento/login' || cleanPath === '/login') {
       portalContent = (
         <LoginModule
           currentUser={currentUser}
+          onUserUpdate={(u) => setCurrentUser(u)}
           onLoginSuccess={(u) => {
             setCurrentUser(u);
             if (u && (u.role === 'admin' || u.role === 'gestor' || u.role === 'admin_principal' || u.role === 'super_admin' || u.role === 'admin_juri' || u.role === 'juri' || u.role === 'usuario')) {
@@ -501,23 +512,6 @@ export default function App() {
         '--dynamic-bg': isRandomActive ? activeColor : (themeMode === 'dark' ? '#121824' : (themeMode === 'light' ? '#f8fafc' : activeColor)),
       }}
     >
-      {/* MARCA DE ÁGUA OFICIAL DO LOGÓTIPO SERNIC GRANDE E PROFISSIONAL NO FUNDO */}
-      <div className="landing-watermark-bg" aria-hidden="true">
-        <img
-          src={sernicLogo}
-          alt=""
-          className="landing-watermark-img"
-        />
-      </div>
-
-      {/* MARCAS LATERAIS DE FUNDO SUAVES (ESQUERDA E DIREITA) */}
-      <div className="landing-watermark-lateral left" aria-hidden="true">
-        <img src={sernicLogo} alt="" />
-      </div>
-      <div className="landing-watermark-lateral right" aria-hidden="true">
-        <img src={sernicLogo} alt="" />
-      </div>
-
       {/* TOP CONTROLS (PT/EN, THEME MODE, PALETTE) */}
       <header className="top-action-bar">
         {/* Language selector (PT / EN) */}

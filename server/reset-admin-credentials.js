@@ -2,76 +2,47 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
+import { BCRYPT_ROUNDS, validatePasswordPolicy } from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dbPath = path.resolve(__dirname, 'sernic_concurso.sqlite');
 
-const db = new Database(dbPath);
+const adminNuit = process.env.ADMIN_RESET_NUIT || '123922328';
+const adminPassword = process.env.ADMIN_RESET_PASSWORD || process.argv[2] || '';
+const adminName = process.env.ADMIN_RESET_NAME || 'Director Geral e Director Geral Adjunto (DG-DGA)';
+const adminEmail = process.env.ADMIN_RESET_EMAIL || 'drh@sernic.gov.mz';
 
-console.log('🔄 Reiniciando credenciais do admin...\n');
-
-// Atualizar ou criar o usuário admin com novas credenciais
-const adminNuit = '123922328';
-const adminPassword = 'buenaverte7';
-const adminName = 'Direcção de Recursos Humanos - SERNIC';
-const adminEmail = 'drh@sernic.gov.mz';
-
-// Verificar se o admin existe
-const existingAdmin = db.prepare("SELECT id FROM users WHERE nuit = ? OR role = 'admin' LIMIT 1").get(adminNuit);
-
-if (existingAdmin) {
-  // Atualizar admin existente
-  const update = db.prepare(`
-    UPDATE users
-    SET nuit = ?, name = ?, password = ?, email = ?, role = 'admin'
-    WHERE id = ?
-  `);
-
-  update.run(
-    adminNuit,
-    adminName,
-    bcrypt.hashSync(adminPassword, 10),
-    adminEmail,
-    existingAdmin.id
-  );
-
-  console.log('✅ Admin atualizado com sucesso!\n');
-} else {
-  // Criar novo admin se não existir
-  const insert = db.prepare(`
-    INSERT INTO users (nuit, name, password, email, role)
-    VALUES (?, ?, ?, ?, 'admin')
-  `);
-
-  insert.run(
-    adminNuit,
-    adminName,
-    bcrypt.hashSync(adminPassword, 10),
-    adminEmail
-  );
-
-  console.log('✅ Admin criado com sucesso!\n');
-}
-
-// Exibir informações do admin
-const admin = db.prepare("SELECT id, nuit, name, email, role FROM users WHERE nuit = ?").get(adminNuit);
-
-if (admin) {
-  console.log('📋 Credenciais do Admin:');
-  console.log('─'.repeat(50));
-  console.log(`ID:        ${admin.id}`);
-  console.log(`Login:     ${admin.nuit}`);
-  console.log(`Nome:      ${admin.name}`);
-  console.log(`Email:     ${admin.email}`);
-  console.log(`Função:    ${admin.role}`);
-  console.log('─'.repeat(50));
-  console.log(`\n🔑 Login:    123922328`);
-  console.log(`🔐 Senha:    buenaverte7\n`);
-} else {
-  console.log('❌ Erro ao verificar as credenciais do admin.');
+const policy = validatePasswordPolicy(adminPassword);
+if (!policy.valid) {
+  console.error('Uso seguro: ADMIN_RESET_PASSWORD="<SenhaForte>" node server/reset-admin-credentials.js');
+  console.error(`Motivo: ${policy.message}`);
   process.exit(1);
 }
 
+const db = new Database(dbPath);
+const existingAdmin = db.prepare("SELECT id FROM users WHERE nuit = ? OR role = 'admin_principal' LIMIT 1").get(adminNuit);
+const passwordHash = bcrypt.hashSync(adminPassword, BCRYPT_ROUNDS);
+
+if (existingAdmin) {
+  db.prepare(`
+    UPDATE users
+    SET nuit = ?, name = ?, password = ?, email = ?, role = 'admin_principal'
+    WHERE id = ?
+  `).run(adminNuit, adminName, passwordHash, adminEmail, existingAdmin.id);
+} else {
+  db.prepare(`
+    INSERT INTO users (nuit, name, password, email, role)
+    VALUES (?, ?, ?, ?, 'admin_principal')
+  `).run(adminNuit, adminName, passwordHash, adminEmail);
+}
+
+const admin = db.prepare('SELECT id, nuit, name, email, role FROM users WHERE nuit = ?').get(adminNuit);
+if (!admin) {
+  console.error('Erro ao verificar o utilizador administrador na base de dados.');
+  db.close();
+  process.exit(1);
+}
+
+console.log(`Credenciais actualizadas com sucesso para ${admin.nuit} (${admin.role}).`);
 db.close();
-console.log('✨ Credenciais do admin reiniciadas com sucesso!');

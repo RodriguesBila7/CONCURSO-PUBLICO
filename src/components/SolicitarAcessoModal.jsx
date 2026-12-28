@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, UserPlus, CheckCircle2, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
+import { setSessionToken } from '../portal/api';
+import { evaluatePasswordStrength } from '../portal/mockData';
 
 export default function SolicitarAcessoModal({ isOpen, onClose, t, onNotify }) {
   const [formData, setFormData] = useState({
@@ -32,7 +34,18 @@ export default function SolicitarAcessoModal({ isOpen, onClose, t, onNotify }) {
       return;
     }
 
-    if (formData.password && formData.password !== formData.confirmPassword) {
+    if (!formData.password) {
+      setError('Defina uma palavra-passe segura (mínimo 8 caracteres, maiúsculas, minúsculas e números).');
+      return;
+    }
+
+    const strength = evaluatePasswordStrength(formData.password);
+    if (!strength.isValid) {
+      setError(strength.feedback);
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
       setError('As senhas não coincidem. Por favor, verifique.');
       return;
     }
@@ -48,12 +61,13 @@ export default function SolicitarAcessoModal({ isOpen, onClose, t, onNotify }) {
       });
       const data = await res.json();
       if (data.success) {
+        if (data.token) setSessionToken(data.token);
         setSuccessResult(data);
         onNotify('success', data.message);
       } else {
         setError(data.message || 'Falha ao processar candidatura.');
       }
-    } catch (err) {
+    } catch {
       setError('Erro de ligação ao servidor do SERNIC.');
     } finally {
       setLoading(false);

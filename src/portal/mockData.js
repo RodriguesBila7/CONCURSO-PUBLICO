@@ -966,7 +966,13 @@ export function formatTelefoneMZInput(val) {
   return `+258 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 9)}`;
 }
 
-// Avaliador de Segurança da Palavra-passe: Baixo (não aceita), Médio / Normal (aceita), Forte (aceita)
+const WEAK_PASSWORDS = new Set([
+  '12345678', '123456789', 'password', 'password123', 'admin123',
+  'admin2026', 'sernic2026', 'buenaverte', 'buenaverte7', 'gestor123',
+  'tecnico123', 'qwerty123', 'abc12345'
+]);
+
+// Avaliador de Segurança da Palavra-passe alinhado com a política do servidor (mínimo 8 caracteres, maiúsculas, minúsculas e números)
 export function evaluatePasswordStrength(password) {
   const pwd = String(password || '');
   if (!pwd) {
@@ -976,34 +982,50 @@ export function evaluatePasswordStrength(password) {
       color: '#94a3b8',
       percent: 0,
       isValid: false,
-      feedback: 'A senha deve atingir pelo menos o nível Médio / Normal para ser aceite.'
+      feedback: 'Mínimo 8 caracteres com letras maiúsculas, minúsculas e números.'
     };
   }
 
-  let score = 0;
-  if (pwd.length >= 6) score += 1;
-  if (pwd.length >= 8) score += 1;
-  if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd)) score += 1;
-  if (/\d/.test(pwd)) score += 1;
-  if (/[^a-zA-Z0-9]/.test(pwd)) score += 1;
+  if (WEAK_PASSWORDS.has(pwd.trim().toLowerCase())) {
+    return {
+      level: 'Fraca',
+      label: 'Nível: Não aceite (Comum)',
+      color: '#ef4444',
+      percent: 25,
+      isValid: false,
+      feedback: 'Esta palavra-passe é demasiado comum. Escolha uma combinação única.'
+    };
+  }
 
-  if (score <= 2 || pwd.length < 6) {
+  const hasLower = /[a-z]/.test(pwd);
+  const hasUpper = /[A-Z]/.test(pwd);
+  const hasDigit = /\d/.test(pwd);
+  const hasSymbol = /[^a-zA-Z0-9]/.test(pwd);
+
+  let score = 0;
+  if (pwd.length >= 8) score += 1;
+  if (pwd.length >= 12) score += 1;
+  if (hasLower && hasUpper) score += 1;
+  if (hasDigit) score += 1;
+  if (hasSymbol) score += 1;
+
+  if (pwd.length < 8 || !hasLower || !hasUpper || !hasDigit) {
     return {
       level: 'Baixo',
       label: 'Nível: Baixo (Não aceite)',
       color: '#ef4444',
       percent: 33,
       isValid: false,
-      feedback: 'Fraca / Básica. Misture letras maiúsculas, números ou símbolos para atingir o nível Médio.'
+      feedback: 'Obrigatório mínimo 8 caracteres com maiúsculas, minúsculas e números.'
     };
-  } else if (score === 3 || score === 4) {
+  } else if (score <= 3) {
     return {
       level: 'Normal',
       label: 'Nível: Médio / Normal (Aceite)',
       color: '#f59e0b',
       percent: 66,
       isValid: true,
-      feedback: 'Segurança adequada e aceite para o registo no sistema.'
+      feedback: 'Segurança adequada e aceite pela política institucional.'
     };
   } else {
     return {
@@ -1963,7 +1985,7 @@ export function homologarEPublicarTodasCandidaturas(operador = 'Administrador Pr
   return count;
 }
 
-export function deleteStoredCandidatura(codigo, operador = 'Comissão de Júri SERNIC') {
+export function deleteStoredCandidatura(codigo, operador = 'Comissão de Júri SERNIC', options = {}) {
   const list = getStoredCandidaturas();
   const target = list.find(c => c.codigoCandidatura === codigo);
   if (!target) return false;
@@ -1997,7 +2019,9 @@ export function deleteStoredCandidatura(codigo, operador = 'Comissão de Júri S
 
   // 4. Notifica aplicação e ouvintes globais
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('sernic-candidatura-eliminada', { detail: { codigo } }));
+    window.dispatchEvent(new CustomEvent('sernic-candidatura-eliminada', {
+      detail: { codigo, alreadyDeleted: Boolean(options?.alreadyDeleted) }
+    }));
   }
 
   // 5. Lavra no livro de auditoria institucional

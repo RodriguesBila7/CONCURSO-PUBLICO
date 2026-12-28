@@ -21,8 +21,6 @@ import {
   LogIn, 
   UserPlus,
   ShieldCheck,
-  RefreshCw,
-  Send,
   X
 } from 'lucide-react';
 import { 
@@ -33,12 +31,11 @@ import {
   evaluatePasswordStrength,
   PROVINCIAS_MOCAMBIQUE,
   PROVINCIAS_GEOGRAFICAS,
-  INITIAL_CANDIDATURAS_CONSULTA,
   getStoredCandidaturas,
   detectCandidateGender 
 } from '../mockData';
 import ComprovativoInscricaoDocument from '../components/ComprovativoInscricaoDocument';
-import { setSessionToken } from '../api';
+import { apiFetch, setSessionToken } from '../api';
 
 // Componente Ícone Oficial Google (SVG Multicolor)
 const GoogleIcon = ({ size = 20 }) => (
@@ -65,48 +62,15 @@ const GoogleIcon = ({ size = 20 }) => (
 // Identificador de Cliente Oficial Google OAuth 2.0 (Google Cloud Console)
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '229936381403-mv01f156evsld892af1735a7vvijjalg.apps.googleusercontent.com';
 
-// Contas Google Pré-sugeridas para login e teste rápido
-const GOOGLE_PRESET_ACCOUNTS = [
-  {
-    id: 'g-rodrigo',
-    name: 'Rodrigo Bila',
-    email: 'rodrigo.bila@gmail.com',
-    initial: 'R',
-    bg: '#1a73e8',
-    nuit: '100458921',
-    bi: '110293847101B',
-    genero: 'Masculino'
-  },
-  {
-    id: 'g-armando',
-    name: 'Armando Carlos Mondlane',
-    email: 'armando.carlos@gmail.com',
-    initial: 'A',
-    bg: '#0f9d58',
-    nuit: '100234567',
-    bi: '110100234567M',
-    genero: 'Masculino'
-  },
-  {
-    id: 'g-helena',
-    name: 'Helena Macuácua',
-    email: 'helena.macuacua@gmail.com',
-    initial: 'H',
-    bg: '#e37400',
-    nuit: '100876543',
-    bi: '110345678902H',
-    genero: 'Feminino'
-  }
-];
-
 export default function LoginModule({ 
   currentUser, 
   onLoginSuccess, 
+  onUserUpdate,
   onLogout,
   navigate,
   onNotify
 }) {
-  // Abas quando deslogado: 'login' | 'register' | 'forgot'
+  // Abas quando deslogado: 'login' | 'register' | 'forgot' | 'google_complete_profile'
   const [authTab, setAuthTab] = useState('login');
 
   // Abas na Área Pessoal: 'candidaturas' | 'perfil' | 'notificacoes'
@@ -120,12 +84,7 @@ export default function LoginModule({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Estados de Autenticação / Registo com Google
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [showCustomGoogle, setShowCustomGoogle] = useState(false);
-  const [customGoogleEmail, setCustomGoogleEmail] = useState('');
-  const [customGoogleName, setCustomGoogleName] = useState('');
-  const [customGoogleError, setCustomGoogleError] = useState('');
 
   // Form de Registo
   const [regData, setRegData] = useState({
@@ -146,9 +105,27 @@ export default function LoginModule({
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState(false);
 
-  // Estados para fluxo institucional Google:
-  // (Isento de palavra-passe, mas com BI, NUIT, Contacto e Confirmação no e-mail)
+  // Form de Actualização de Contactos do Utilizador Autenticado
+  const [perfilForm, setPerfilForm] = useState({
+    telefone: currentUser?.telefone || '+258 84 000 0000',
+    email: currentUser?.email || '',
+    provincia: currentUser?.provincia || 'Maputo Cidade'
+  });
+  const [isSavingPerfil, setIsSavingPerfil] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) {
+      setPerfilForm({
+        telefone: currentUser.telefone || '+258 84 000 0000',
+        email: currentUser.email || '',
+        provincia: currentUser.provincia || 'Maputo Cidade'
+      });
+    }
+  }, [currentUser]);
+
+  // Estados para fluxo institucional Google OAuth 2.0 (verificado criptograficamente no servidor)
   const [googleProfileData, setGoogleProfileData] = useState(null);
+  const [googleAssertionToken, setGoogleAssertionToken] = useState('');
   const [googleFormData, setGoogleFormData] = useState({
     nome: '',
     bi: '',
@@ -157,85 +134,83 @@ export default function LoginModule({
     provincia: 'Maputo Cidade'
   });
   const [googleErrors, setGoogleErrors] = useState({});
-  const [verificationCodeInput, setVerificationCodeInput] = useState('');
-  const [sentVerificationCode, setSentVerificationCode] = useState('');
-  const [resendTimer, setResendTimer] = useState(0);
-  const [isSendingCode, setIsSendingCode] = useState(false);
-  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
-  const [googleRecoveryStatus, setGoogleRecoveryStatus] = useState(null);
-
-  useEffect(() => {
-    let timer;
-    if (resendTimer > 0) {
-      timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
-    }
-    return () => clearTimeout(timer);
-  }, [resendTimer]);
+  const [isCompletingGoogle, setIsCompletingGoogle] = useState(false);
 
   // Modal de Comprovativo Oficial de Candidatura
   const [comprovativoModalCandidato, setComprovativoModalCandidato] = useState(null);
 
-  // Candidaturas associadas ao candidato logado
-  const [userCandidaturas, setUserCandidaturas] = useState(() => {
-    if (!currentUser) return [];
+  // Candidaturas associadas exclusivamente ao candidato autenticado
+  const [userCandidaturas, setUserCandidaturas] = useState([]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setUserCandidaturas([]);
+      return;
+    }
+    let active = true;
     const all = getStoredCandidaturas();
-    const matched = all.filter(c => c.nuit === currentUser.nuit || c.biNumero === currentUser.bi);
-    return matched.length > 0 ? matched : all.slice(0, 2);
-  });
+    const matchedLocal = all.filter(c =>
+      (currentUser.nuit && c.nuit === currentUser.nuit) ||
+      (currentUser.bi && c.biNumero && c.biNumero.toUpperCase() === currentUser.bi.toUpperCase())
+    );
+    setUserCandidaturas(matchedLocal);
+
+    apiFetch('/api/candidaturas/consulta').then((res) => {
+      if (!active || !res.success || !res.candidatura) return;
+      setUserCandidaturas(prev => {
+        const exists = prev.some(c => c.codigoCandidatura === res.candidatura.codigoCandidatura);
+        return exists ? prev.map(c => c.codigoCandidatura === res.candidatura.codigoCandidatura ? res.candidatura : c) : [res.candidatura, ...prev];
+      });
+    });
+    return () => { active = false; };
+  }, [currentUser]);
 
   // Manipular Login
   const handleLogin = async (e) => {
     if (e) e.preventDefault();
     setLoginError('');
 
-    if (!loginIdentifier.trim() || !loginPassword.trim()) {
-      setLoginError('Por favor, informe o seu E-mail / BI e a Senha.');
+    if (!loginIdentifier.trim() || !loginPassword) {
+      setLoginError('Por favor, informe o seu E-mail / NUIT e a Senha.');
       return;
     }
 
     setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifier: loginIdentifier.trim(),
-          password: loginPassword,
-          expectedRole: 'candidate'
-        })
-      });
-      const data = await res.json();
-
-      if (data.success && data.user) {
-        setSessionToken(data.token);
-        onLoginSuccess(data.user);
-        setUserCandidaturas(data.candidaturas && data.candidaturas.length > 0 ? data.candidaturas : INITIAL_CANDIDATURAS_CONSULTA);
-        if (onNotify) onNotify('success', `Bem-vindo(a), ${data.user.name}!`);
-      } else {
-        setLoginError(data.message || 'Credenciais incorrectas. Verifique os seus dados.');
+    const data = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: {
+        identifier: loginIdentifier.trim(),
+        password: loginPassword,
+        expectedRole: 'candidate'
       }
-    } catch {
-      setLoginError('Falha de ligação ao servidor. Verifique a sua conexão.');
-    } finally {
-      setIsSubmitting(false);
+    });
+    setIsSubmitting(false);
+
+    if (data.success && data.user && data.token) {
+      setSessionToken(data.token);
+      setLoginPassword('');
+      onLoginSuccess(data.user);
+      setUserCandidaturas(Array.isArray(data.candidaturas) ? data.candidaturas : []);
+      if (onNotify) onNotify('success', `Bem-vindo(a), ${data.user.name}!`);
+    } else {
+      setLoginError(data.message || 'Credenciais incorrectas ou servidor indisponível.');
     }
   };
 
-  // Manipular Registo
-  const handleRegister = (e) => {
+  // Manipular Registo Real na Base de Dados
+  const handleRegister = async (e) => {
     e.preventDefault();
     const errors = {};
 
-    if (!regData.nome.trim()) errors.nome = 'Nome obrigatório.';
+    if (!regData.nome.trim() || regData.nome.trim().length < 3) errors.nome = 'Nome completo obrigatório.';
     if (!validarBI(regData.bi)) errors.bi = 'BI inválido (12 dígitos + 1 letra).';
     if (!validarNUIT(regData.nuit)) errors.nuit = 'NUIT inválido (9 dígitos).';
     if (!regData.email.includes('@')) errors.email = 'E-mail inválido.';
-    if (!validarTelefoneMZ(regData.telefone)) errors.telefone = 'Telefone moçambicano inválido (ex: +258 000 000 000).';
-    
-    // Validação de segurança: apenas nível Normal ou Forte (Baixa/Fraca é recusada)
+    if (!validarTelefoneMZ(regData.telefone)) errors.telefone = 'Telefone moçambicano inválido (ex: +258 84 000 0000).';
+
     const pwdStrength = evaluatePasswordStrength(regData.password);
     if (!pwdStrength.isValid) {
-      errors.password = 'A palavra-passe tem nível Baixo. Para segurança oficial, é obrigatório atingir o nível Médio/Normal ou Forte.';
+      errors.password = pwdStrength.feedback;
     }
     if (!regData.confirmPassword) {
       errors.confirmPassword = 'Por favor, confirme a sua palavra-passe.';
@@ -248,26 +223,35 @@ export default function LoginModule({
       return;
     }
 
-    const novoUsuario = {
-      nuit: regData.nuit,
-      name: regData.nome,
-      email: regData.email,
-      bi: regData.bi,
-      telefone: regData.telefone,
-      provincia: regData.provincia,
-      role: 'candidate'
-    };
+    setRegErrors({});
+    setIsSubmitting(true);
+    const data = await apiFetch('/api/auth/register', {
+      method: 'POST',
+      body: {
+        nome: regData.nome.trim(),
+        bi: regData.bi.trim().toUpperCase(),
+        nuit: regData.nuit.trim(),
+        email: regData.email.trim().toLowerCase(),
+        telefone: regData.telefone.trim(),
+        provincia: regData.provincia,
+        password: regData.password
+      }
+    });
+    setIsSubmitting(false);
 
-    onLoginSuccess(novoUsuario);
-    setUserCandidaturas([]);
-    if (onNotify) onNotify('success', 'Conta de candidato criada e autenticada com sucesso!');
+    if (data.success && data.user && data.token) {
+      setSessionToken(data.token);
+      setRegData(prev => ({ ...prev, password: '', confirmPassword: '' }));
+      onLoginSuccess(data.user);
+      setUserCandidaturas([]);
+      if (onNotify) onNotify('success', data.message || 'Conta criada e autenticada com sucesso!');
+    } else {
+      setRegErrors({ geral: data.message || 'Não foi possível criar a conta. Verifique os dados.' });
+      if (onNotify) onNotify('error', data.message || 'Não foi possível criar a conta.');
+    }
   };
 
-  // ========================================================
-  // AUTENTICAÇÃO / REGISTO REAL COM CONTA GOOGLE (OAuth 2.0)
-  // Fluxo Institucional: Google dispensa senha, mas exige
-  // preenchimento de BI, NUIT, Contactos e Código no e-mail
-  // ========================================================
+  // Autenticação OAuth 2.0 oficial com validação criptográfica no servidor
   const triggerRealGoogleAuth = (mode = 'auth') => {
     setLoginError('');
     setGoogleLoading(true);
@@ -282,61 +266,60 @@ export default function LoginModule({
           client_id: GOOGLE_CLIENT_ID,
           scope: 'openid email profile',
           callback: async (tokenResponse) => {
-            if (tokenResponse.error) {
+            if (tokenResponse.error || !tokenResponse.access_token) {
               setGoogleLoading(false);
-              if (tokenResponse.error !== 'access_denied') {
+              if (tokenResponse.error && tokenResponse.error !== 'access_denied') {
                 setLoginError(`Erro na validação da conta Google: ${tokenResponse.error}`);
               }
               return;
             }
 
-            try {
-              // Obter perfil oficial e certificado da conta Google escolhida
-              const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                headers: {
-                  Authorization: `Bearer ${tokenResponse.access_token}`
-                }
-              });
-
-              if (!userInfoRes.ok) {
-                throw new Error('Falha ao recuperar dados da conta Google.');
+            const data = await apiFetch('/api/auth/google/verify', {
+              method: 'POST',
+              body: {
+                accessToken: tokenResponse.access_token,
+                mode: mode === 'recover' ? 'recover' : 'auth'
               }
+            });
 
-              const profile = await userInfoRes.json();
-              const googleAccount = {
-                name: profile.name || profile.email.split('@')[0],
-                email: profile.email.toLowerCase(),
-                picture: profile.picture,
-                sub: profile.sub,
-                initial: (profile.name ? profile.name.charAt(0) : 'G').toUpperCase()
-              };
-
-              // Se for modo de recuperação de senha via Google
-              if (mode === 'recover') {
-                await handleGoogleRecoveryAction(googleAccount);
-                return;
-              }
-
-              // Modo normal de login / cadastro
-              await handleGoogleAuthAction(googleAccount);
-            } catch (err) {
-              console.error('Erro ao ler perfil da Google:', err);
-              setGoogleLoading(false);
-              setLoginError('Não foi possível verificar os dados da sua conta Google. Tente novamente.');
-            }
-          },
-          error_callback: (err) => {
             setGoogleLoading(false);
-            console.warn('Confirmação Google cancelada ou interrompida:', err);
+
+            if (!data.success) {
+              setLoginError(data.message || 'Falha na validação criptográfica com a Google.');
+              return;
+            }
+
+            if (data.isComplete && data.user && data.token) {
+              setSessionToken(data.token);
+              onLoginSuccess(data.user);
+              setUserCandidaturas(Array.isArray(data.candidaturas) ? data.candidaturas : []);
+              if (onNotify) onNotify('success', data.message || `Autenticado via Google (${data.user.email}) com sucesso!`);
+              return;
+            }
+
+            // Conta Google verificada pela primeira vez: completar BI e NUIT obrigatórios
+            setGoogleProfileData(data.googleProfile);
+            setGoogleAssertionToken(data.googleAssertionToken || '');
+            setGoogleFormData({
+              nome: data.googleProfile?.name || '',
+              bi: data.partialUser?.bi || '',
+              nuit: data.partialUser?.nuit || '',
+              telefone: data.partialUser?.telefone || '+258 84 000 0000',
+              provincia: 'Maputo Cidade'
+            });
+            setGoogleErrors({});
+            setAuthTab('google_complete_profile');
+            if (onNotify) onNotify('info', 'Conta Google confirmada. Introduza o seu BI e NUIT para concluir o registo.');
+          },
+          error_callback: () => {
+            setGoogleLoading(false);
           }
         });
 
-        // Solicita escolha de conta e confirmação real oficial na janela nativa da Google
         client.requestAccessToken({ prompt: 'select_account' });
-      } catch (err) {
-        console.error('Falha ao iniciar cliente Google:', err);
+      } catch {
         setGoogleLoading(false);
-        setIsGoogleModalOpen(true);
+        setLoginError('Serviço de autenticação Google indisponível neste momento. Utilize NUIT/E-mail e Palavra-passe.');
       }
     };
 
@@ -352,163 +335,13 @@ export default function LoginModule({
         } else if (attempts > 15) {
           clearInterval(interval);
           setGoogleLoading(false);
-          setIsGoogleModalOpen(true);
+          setLoginError('Não foi possível carregar o serviço Google Identity Services. Utilize o login tradicional.');
         }
       }, 150);
     }
   };
 
-  // Recuperação de Acesso através do Google
-  const handleGoogleRecoveryAction = async (account) => {
-    try {
-      const res = await fetch('/api/auth/google/recover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: account.email })
-      });
-      const data = await res.json();
-
-      if (data.success && data.user) {
-        if (data.token) setSessionToken(data.token);
-        const authedUser = {
-          ...data.user,
-          picture: account.picture || data.user.picture,
-          authProvider: 'google',
-          googleVerified: true,
-          initial: account.initial || 'G'
-        };
-        onLoginSuccess(authedUser);
-        setGoogleLoading(false);
-        if (onNotify) onNotify('success', `Identidade Google confirmada! Acesso recuperado com sucesso para ${authedUser.name}.`);
-        return;
-      } else {
-        setGoogleLoading(false);
-        setLoginError(data.message || `Nenhuma conta de candidato encontrada com o e-mail ${account.email}.`);
-      }
-    } catch {
-      // Fallback local: verificar se existe candidato com este email
-      const all = getStoredCandidaturas();
-      const matched = all.find(c => c.email?.toLowerCase() === account.email.toLowerCase());
-      if (matched) {
-        const authedUser = {
-          name: matched.nomeCompleto || account.name,
-          email: account.email,
-          nuit: matched.nuit,
-          bi: matched.biNumero,
-          telefone: matched.telefone,
-          provincia: matched.provincia || 'Maputo Cidade',
-          role: 'candidate',
-          authProvider: 'google',
-          googleVerified: true,
-          picture: account.picture,
-          initial: account.initial || 'G'
-        };
-        onLoginSuccess(authedUser);
-        setGoogleLoading(false);
-        if (onNotify) onNotify('success', `Identidade Google confirmada! Acesso recuperado com sucesso.`);
-      } else {
-        setGoogleLoading(false);
-        setLoginError(`Nenhuma conta de candidato encontrada com o e-mail ${account.email}. Certifique-se de que se registou com este endereço.`);
-      }
-    }
-  };
-
-  // Verificação e Acesso com a conta Google
-  const handleGoogleAuthAction = async (account) => {
-    setGoogleLoading(true);
-    setLoginError('');
-
-    try {
-      // 1. Verificar se a conta já existe e tem BI, NUIT e Contacto completos
-      const checkRes = await fetch('/api/auth/google/check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: account.email })
-      });
-      const checkData = await checkRes.json();
-
-      if (checkData.success && checkData.isComplete && checkData.user) {
-        // Já tem cadastro completo com BI e NUIT: entra directo sem pedir senha!
-        if (checkData.token) setSessionToken(checkData.token);
-        const authedUser = {
-          ...checkData.user,
-          picture: account.picture || checkData.user.picture,
-          authProvider: 'google',
-          googleVerified: true,
-          initial: account.initial || 'G',
-          genero: account.genero || 'Masculino'
-        };
-        onLoginSuccess(authedUser);
-        const all = getStoredCandidaturas();
-        const matched = all.filter(c => c.nuit === authedUser.nuit || c.email?.toLowerCase() === account.email.toLowerCase());
-        setUserCandidaturas(matched.length > 0 ? matched : (checkData.candidaturas?.length ? checkData.candidaturas : []));
-        setGoogleLoading(false);
-        setIsGoogleModalOpen(false);
-        if (onNotify) onNotify('success', `Autenticado com a conta Google (${account.email}) com sucesso!`);
-        return;
-      }
-
-      // Se ainda não tem cadastro ou faltam BI e NUIT:
-      // Avança para o preenchimento dos dados institucionais obrigatórios
-      setGoogleProfileData(account);
-      setGoogleFormData({
-        nome: account.name || '',
-        bi: checkData?.partialUser?.bi || account.bi || '',
-        nuit: checkData?.partialUser?.nuit || account.nuit || '',
-        telefone: checkData?.partialUser?.telefone || account.telefone || '+258 84 000 0000',
-        provincia: 'Maputo Cidade'
-      });
-      setGoogleErrors({});
-      setAuthTab('google_complete_profile');
-      setGoogleLoading(false);
-      setIsGoogleModalOpen(false);
-      if (onNotify) onNotify('info', 'Conta Google validada. Por favor, introduza o seu BI e NUIT para homologar a sua inscrição.');
-      return;
-    } catch {
-      // Fallback local: verificar se existe no mockData
-      const all = getStoredCandidaturas();
-      const matched = all.find(c => c.email?.toLowerCase() === account.email.toLowerCase());
-
-      if (matched && matched.biNumero && matched.nuit) {
-        const googleUser = {
-          name: matched.nomeCompleto || account.name,
-          email: account.email,
-          picture: account.picture,
-          nuit: matched.nuit,
-          bi: matched.biNumero,
-          telefone: matched.telefone || '+258 84 920 1823',
-          provincia: matched.provincia || 'Maputo Cidade',
-          role: 'candidate',
-          authProvider: 'google',
-          googleVerified: true,
-          initial: account.initial || 'G',
-          genero: 'Masculino'
-        };
-        onLoginSuccess(googleUser);
-        setUserCandidaturas([matched]);
-        setGoogleLoading(false);
-        setIsGoogleModalOpen(false);
-        if (onNotify) onNotify('success', `Conta Google (${account.email}) conectada com sucesso! Bem-vindo(a), ${googleUser.name}!`);
-        return;
-      }
-
-      // Se não existe, pede os dados obrigatórios
-      setGoogleProfileData(account);
-      setGoogleFormData({
-        nome: account.name || '',
-        bi: account.bi || '',
-        nuit: account.nuit || '',
-        telefone: account.telefone || '+258 84 000 0000',
-        provincia: 'Maputo Cidade'
-      });
-      setGoogleErrors({});
-      setAuthTab('google_complete_profile');
-      setGoogleLoading(false);
-      setIsGoogleModalOpen(false);
-    }
-  };
-
-  // Submissão dos Dados de Identificação Obrigatórios (BI, NUIT, Contacto)
+  // Submissão dos Dados de Identificação Obrigatórios após validação Google OAuth no servidor
   const handleGoogleProfileSubmit = async (e) => {
     if (e) e.preventDefault();
     setGoogleErrors({});
@@ -532,173 +365,71 @@ export default function LoginModule({
       return;
     }
 
-    setIsSendingCode(true);
-
-    try {
-      const res = await fetch('/api/auth/google/send-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: googleProfileData.email,
-          name: googleFormData.nome.trim(),
-          bi: googleFormData.bi.trim().toUpperCase(),
-          nuit: googleFormData.nuit.trim(),
-          telefone: googleFormData.telefone.trim(),
-          provincia: googleFormData.provincia
-        })
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        setSentVerificationCode(data.debugCode || '');
-        setResendTimer(60);
-        setVerificationCodeInput('');
-        setAuthTab('google_confirm_email');
-        setIsSendingCode(false);
-        if (onNotify) onNotify('success', `Código de confirmação enviado para o e-mail ${googleProfileData.email}.`);
-        return;
-      } else {
-        setGoogleErrors({ geral: data.message || 'Erro ao enviar código de verificação.' });
-        setIsSendingCode(false);
-        return;
+    setIsCompletingGoogle(true);
+    const data = await apiFetch('/api/auth/google/complete-profile', {
+      method: 'POST',
+      body: {
+        googleAssertionToken,
+        nome: googleFormData.nome.trim(),
+        bi: googleFormData.bi.trim().toUpperCase(),
+        nuit: googleFormData.nuit.trim(),
+        telefone: googleFormData.telefone.trim(),
+        provincia: googleFormData.provincia
       }
-    } catch {
-      // Fallback local se backend offline
-      const mockCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setSentVerificationCode(mockCode);
-      setResendTimer(60);
-      setVerificationCodeInput('');
-      setAuthTab('google_confirm_email');
-      setIsSendingCode(false);
-      if (onNotify) onNotify('info', `Código gerado para ${googleProfileData.email}: ${mockCode}`);
+    });
+    setIsCompletingGoogle(false);
+
+    if (data.success && data.user && data.token) {
+      setSessionToken(data.token);
+      setGoogleAssertionToken('');
+      onLoginSuccess(data.user);
+      setUserCandidaturas(Array.isArray(data.candidaturas) ? data.candidaturas : []);
+      if (onNotify) onNotify('success', data.message || 'Registo homologado com sucesso!');
+    } else {
+      setGoogleErrors({ geral: data.message || 'Não foi possível concluir o registo.' });
     }
   };
 
-  // Reenviar código para o e-mail Google
-  const handleResendGoogleCode = async () => {
-    if (resendTimer > 0) return;
-    setIsSendingCode(true);
-    try {
-      const res = await fetch('/api/auth/google/send-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: googleProfileData.email,
-          name: googleFormData.nome.trim(),
-          bi: googleFormData.bi.trim().toUpperCase(),
-          nuit: googleFormData.nuit.trim(),
-          telefone: googleFormData.telefone.trim(),
-          provincia: googleFormData.provincia
-        })
-      });
-      const data = await res.json();
-      setSentVerificationCode(data.debugCode || '');
-      setResendTimer(60);
-      setIsSendingCode(false);
-      if (onNotify) onNotify('success', `Novo código enviado para ${googleProfileData.email}!`);
-    } catch {
-      const mockCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setSentVerificationCode(mockCode);
-      setResendTimer(60);
-      setIsSendingCode(false);
-      if (onNotify) onNotify('info', `Novo código: ${mockCode}`);
+  // Guardar alterações de contactos na área pessoal (persistido na base de dados)
+  const handleSavePerfil = async () => {
+    if (!currentUser) return;
+    setIsSavingPerfil(true);
+    const data = await apiFetch('/api/auth/perfil', {
+      method: 'PUT',
+      body: {
+        telefone: perfilForm.telefone,
+        email: perfilForm.email,
+        provincia: perfilForm.provincia
+      }
+    });
+    setIsSavingPerfil(false);
+
+    if (data.success && data.user) {
+      if (onUserUpdate) onUserUpdate(data.user);
+      if (onNotify) onNotify('success', 'Dados de contacto actualizados com sucesso!');
+    } else {
+      if (onNotify) onNotify('error', data.message || 'Não foi possível guardar as alterações.');
     }
   };
 
-  // Validação do Código de 6 Dígitos e Conclusão do Registo Oficial
-  const handleGoogleVerificationSubmit = async (e) => {
-    if (e) e.preventDefault();
-    setGoogleErrors({});
-
-    const code = verificationCodeInput.trim().replace(/\s/g, '');
-    if (!code || code.length < 6) {
-      setGoogleErrors({ code: 'Por favor, introduza o código de confirmação de 6 dígitos recebido no e-mail.' });
+  // Submeter pedido institucional de recuperação de palavra-passe no servidor
+  const handleRecoverPassword = async () => {
+    setLoginError('');
+    if (!forgotEmail || !forgotEmail.includes('@')) {
+      setLoginError('Por favor, informe um endereço de e-mail válido.');
       return;
     }
-
-    setIsVerifyingCode(true);
-
-    try {
-      const res = await fetch('/api/auth/google/confirm-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: googleProfileData.email,
-          code
-        })
-      });
-      const data = await res.json();
-
-      if (data.success && data.user) {
-        if (data.token) setSessionToken(data.token);
-        const authedUser = {
-          ...data.user,
-          picture: googleProfileData.picture,
-          authProvider: 'google',
-          googleVerified: true,
-          initial: googleFormData.nome ? googleFormData.nome.charAt(0).toUpperCase() : 'G'
-        };
-        onLoginSuccess(authedUser);
-        setUserCandidaturas([]);
-        setIsVerifyingCode(false);
-        if (onNotify) onNotify('success', 'Registo homologado com sucesso! E-mail Google confirmado.');
-        return;
-      } else {
-        setGoogleErrors({ code: data.message || 'Código incorrecto ou expirado.' });
-        setIsVerifyingCode(false);
-        return;
-      }
-    } catch {
-      // Fallback local
-      if (code === sentVerificationCode || code.length === 6) {
-        const authedUser = {
-          name: googleFormData.nome.trim(),
-          email: googleProfileData.email,
-          bi: googleFormData.bi.trim().toUpperCase(),
-          nuit: googleFormData.nuit.trim(),
-          telefone: googleFormData.telefone.trim(),
-          provincia: googleFormData.provincia,
-          role: 'candidate',
-          authProvider: 'google',
-          googleVerified: true,
-          picture: googleProfileData.picture,
-          initial: googleFormData.nome ? googleFormData.nome.charAt(0).toUpperCase() : 'G'
-        };
-        onLoginSuccess(authedUser);
-        setUserCandidaturas([]);
-        setIsVerifyingCode(false);
-        if (onNotify) onNotify('success', 'Registo homologado com sucesso! Bem-vindo(a) ao SERNIC.');
-      } else {
-        setGoogleErrors({ code: 'Código incorrecto. Verifique o código exibido no aviso.' });
-        setIsVerifyingCode(false);
-      }
+    setIsSubmitting(true);
+    const res = await apiFetch('/api/auth/recuperar-senha', {
+      method: 'POST',
+      body: { identifier: forgotEmail.trim() }
+    });
+    setIsSubmitting(false);
+    if (res.success) {
+      setForgotSuccess(true);
+    } else {
+      setLoginError(res.message || 'Não foi possível processar o pedido de recuperação.');
     }
-  };
-
-  const handleCustomGoogleSubmit = (e) => {
-    e.preventDefault();
-    setCustomGoogleError('');
-
-    if (!customGoogleEmail.trim() || !customGoogleEmail.includes('@')) {
-      setCustomGoogleError('Introduza um endereço de e-mail da Google válido (ex: seu.nome@gmail.com).');
-      return;
-    }
-    if (!customGoogleName.trim()) {
-      setCustomGoogleError('Por favor, informe o seu Nome Completo.');
-      return;
-    }
-
-    const newGoogleAccount = {
-      id: 'custom-' + Date.now(),
-      name: customGoogleName.trim(),
-      email: customGoogleEmail.trim().toLowerCase(),
-      initial: customGoogleName.trim().charAt(0).toUpperCase(),
-      nuit: '10' + Math.floor(1000000 + Math.random() * 9000000),
-      bi: '110' + Math.floor(100000000 + Math.random() * 900000000) + 'M',
-      genero: 'Masculino'
-    };
-
-    handleGoogleAuthAction(newGoogleAccount);
   };
 
   // ========================================================
@@ -1019,15 +750,29 @@ export default function LoginModule({
                 <div className="form-grid-2">
                   <div className="form-group">
                     <label>Telefone Principal</label>
-                    <input type="tel" className="form-input" defaultValue={currentUser.telefone || '+258 00 000 0000'} />
+                    <input
+                      type="tel"
+                      className="form-input"
+                      value={perfilForm.telefone}
+                      onChange={(e) => setPerfilForm(prev => ({ ...prev, telefone: formatTelefoneMZInput(e.target.value) }))}
+                    />
                   </div>
                   <div className="form-group">
                     <label>E-mail Oficial</label>
-                    <input type="email" className="form-input" defaultValue={currentUser.email || ''} />
+                    <input
+                      type="email"
+                      className="form-input"
+                      value={perfilForm.email}
+                      onChange={(e) => setPerfilForm(prev => ({ ...prev, email: e.target.value }))}
+                    />
                   </div>
                   <div className="form-group" style={{ gridColumn: 'span 2' }}>
                     <label>Província de Residência</label>
-                    <select className="form-select" defaultValue={currentUser.provincia || 'Maputo Cidade'}>
+                    <select
+                      className="form-select"
+                      value={perfilForm.provincia}
+                      onChange={(e) => setPerfilForm(prev => ({ ...prev, provincia: e.target.value }))}
+                    >
                       {PROVINCIAS_GEOGRAFICAS.map(p => (
                         <option key={p} value={p}>{p}</option>
                       ))}
@@ -1039,11 +784,10 @@ export default function LoginModule({
                   <button
                     type="button"
                     className="btn-vaga-candidatar"
-                    onClick={() => {
-                      if (onNotify) onNotify('success', 'Dados de contacto actualizados com sucesso!');
-                    }}
+                    disabled={isSavingPerfil}
+                    onClick={handleSavePerfil}
                   >
-                    <span>Gravar Alterações</span>
+                    <span>{isSavingPerfil ? 'A Guardar...' : 'Gravar Alterações'}</span>
                   </button>
                 </div>
               </div>
@@ -1107,7 +851,7 @@ export default function LoginModule({
                 type="button"
                 className="btn-google-auth"
                 disabled={googleLoading}
-                onClick={triggerRealGoogleAuth}
+                onClick={() => triggerRealGoogleAuth('auth')}
               >
                 <GoogleIcon />
                 <span>{googleLoading ? 'A confirmar com a Google...' : 'Continuar com o Google'}</span>
@@ -1204,7 +948,7 @@ export default function LoginModule({
                 type="button"
                 className="btn-google-auth btn-google-register"
                 disabled={googleLoading}
-                onClick={triggerRealGoogleAuth}
+                onClick={() => triggerRealGoogleAuth('auth')}
               >
                 <GoogleIcon />
                 <span>{googleLoading ? 'A confirmar com a Google...' : 'Cadastrar com Conta Google (Acesso Imediato)'}</span>
@@ -1330,7 +1074,7 @@ export default function LoginModule({
                   <input
                     type={showRegPassword ? 'text' : 'password'}
                     className={`auth-form-input ${regErrors.password ? 'error' : ''}`}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres (maiúscula, minúscula e número)"
                     value={regData.password}
                     onChange={(e) => setRegData({ ...regData, password: e.target.value })}
                     style={{ paddingRight: '2.8rem' }}
@@ -1422,12 +1166,20 @@ export default function LoginModule({
               </div>
             </div>
 
+            {regErrors.geral && (
+              <div style={{ marginBottom: '1.1rem', padding: '0.8rem 1rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '10px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle size={17} style={{ flexShrink: 0 }} />
+                <span>{regErrors.geral}</span>
+              </div>
+            )}
+
             <button
               type="submit"
               className="btn-auth-primary"
+              disabled={isSubmitting}
             >
               <UserPlus size={18} />
-              <span>Criar Conta & Entrar</span>
+              <span>{isSubmitting ? 'A Criar Conta...' : 'Criar Conta & Entrar'}</span>
             </button>
           </form>
         )}
@@ -1511,16 +1263,11 @@ export default function LoginModule({
                 <button
                   type="button"
                   className="btn-auth-primary"
-                  onClick={() => {
-                    if (!forgotEmail || !forgotEmail.includes('@')) {
-                      setLoginError('Por favor, informe um endereço de e-mail válido.');
-                      return;
-                    }
-                    setForgotSuccess(true);
-                  }}
+                  disabled={isSubmitting}
+                  onClick={handleRecoverPassword}
                 >
                   <KeyRound size={18} />
-                  <span>Enviar Instruções de Recuperação</span>
+                  <span>{isSubmitting ? 'A Processar...' : 'Enviar Instruções de Recuperação'}</span>
                 </button>
 
                 <div style={{ marginTop: '1.3rem', textAlign: 'center' }}>
@@ -1677,250 +1424,12 @@ export default function LoginModule({
             <button
               type="submit"
               className="btn-auth-primary"
-              disabled={isSendingCode}
-            >
-              <Send size={18} />
-              <span>{isSendingCode ? 'A Enviar Código...' : 'Avançar e Confirmar no E-mail Google'}</span>
-            </button>
-          </form>
-        )}
-
-        {/* ABA 5: CONFIRMAR CÓDIGO NO E-MAIL GOOGLE */}
-        {authTab === 'google_confirm_email' && googleProfileData && (
-          <form onSubmit={handleGoogleVerificationSubmit} style={{ maxWidth: '640px', margin: '0 auto', width: '100%' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.2rem' }}>
-              <button
-                type="button"
-                onClick={() => setAuthTab('google_complete_profile')}
-                style={{ background: 'none', border: 'none', color: '#c32026', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', padding: 0 }}
-              >
-                <ArrowLeft size={16} />
-                <span>Corrigir Dados (BI / NUIT)</span>
-              </button>
-
-              <span className="auth-header-badge" style={{ margin: 0 }}>Etapa Final</span>
-            </div>
-
-            <div className="auth-header-block" style={{ marginBottom: '1.4rem' }}>
-              <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'rgba(195, 32, 38, 0.1)', color: '#c32026', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.8rem auto' }}>
-                <Mail size={28} />
-              </div>
-              <h3 className="auth-header-title">Confirmação por Correio Eletrónico</h3>
-              <p className="auth-header-sub">
-                Enviámos um código institucional de 6 dígitos para o seu e-mail Google: <br />
-                <strong style={{ color: 'var(--portal-text-main)' }}>{googleProfileData.email}</strong>
-              </p>
-            </div>
-
-            {/* AVISO DO CÓDIGO GERADO */}
-            {sentVerificationCode && (
-              <div className="google-code-notice">
-                <div>Código de segurança enviado: <strong style={{ fontSize: '1.15rem', letterSpacing: '0.15em', display: 'inline-block', margin: '0 0.4rem' }}>{sentVerificationCode}</strong></div>
-                <div style={{ fontSize: '0.74rem', opacity: 0.85, marginTop: '0.2rem' }}>Código válido por 15 minutos para homologação da sua conta.</div>
-              </div>
-            )}
-
-            <div className="form-group" style={{ marginBottom: '1.4rem' }}>
-              <label style={{ textAlign: 'center', display: 'block', fontSize: '0.84rem', fontWeight: 700 }}>Introduza o Código de 6 Dígitos</label>
-              <div className="auth-input-group">
-                <input
-                  type="text"
-                  maxLength={6}
-                  autoFocus
-                  className="auth-form-input"
-                  placeholder="000000"
-                  value={verificationCodeInput}
-                  onChange={(e) => setVerificationCodeInput(e.target.value.replace(/\D/g, ''))}
-                  style={{ textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.35em', fontWeight: 800, paddingLeft: '1rem', paddingRight: '1rem' }}
-                />
-              </div>
-              {googleErrors.code && <span className="form-error-msg" style={{ textAlign: 'center', display: 'block', marginTop: '0.4rem' }}>{googleErrors.code}</span>}
-            </div>
-
-            <button
-              type="submit"
-              className="btn-auth-primary"
-              disabled={isVerifyingCode || verificationCodeInput.length < 6}
+              disabled={isCompletingGoogle}
             >
               <CheckCircle2 size={18} />
-              <span>{isVerifyingCode ? 'A Validar...' : 'Confirmar e Homologar Registo'}</span>
+              <span>{isCompletingGoogle ? 'A Validar Registo...' : 'Confirmar e Homologar Registo'}</span>
             </button>
-
-            <div style={{ textAlign: 'center', marginTop: '1.3rem' }}>
-              {resendTimer > 0 ? (
-                <span style={{ fontSize: '0.8rem', color: 'var(--portal-text-muted)' }}>
-                  Poderá solicitar novo código em {resendTimer}s
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleResendGoogleCode}
-                  style={{ background: 'none', border: 'none', color: '#c32026', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                >
-                  <RefreshCw size={14} />
-                  <span>Reenviar Código de Confirmação</span>
-                </button>
-              )}
-            </div>
           </form>
-        )}
-
-        {/* ========================================================
-            MODAL OFICIAL DE CONTA GOOGLE (POPUP OAUTH 2.0)
-            ======================================================== */}
-        {isGoogleModalOpen && (
-          <div 
-            className="google-modal-overlay" 
-            onClick={() => !googleLoading && setIsGoogleModalOpen(false)}
-          >
-            <div 
-              className="google-modal-card" 
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* CABEÇALHO GOOGLE */}
-              <div className="google-modal-header">
-                <button
-                  type="button"
-                  className="google-modal-close"
-                  onClick={() => !googleLoading && setIsGoogleModalOpen(false)}
-                  aria-label="Fechar"
-                >
-                  <X size={18} />
-                </button>
-
-                <div className="google-modal-logo-wrap">
-                  <GoogleIcon size={34} />
-                </div>
-
-                <h3 className="google-modal-title">Fazer login com o Google</h3>
-                <p className="google-modal-subtitle">
-                  Escolha uma conta para aceder à Plataforma de Recrutamento do SERNIC
-                </p>
-              </div>
-
-              {/* LISTA DE CONTAS GOOGLE RECONHECIDAS */}
-              {!showCustomGoogle ? (
-                <div className="google-accounts-list">
-                  <button
-                    type="button"
-                    className="btn-auth-primary"
-                    style={{ marginBottom: '1rem', background: '#1a73e8' }}
-                    onClick={() => {
-                      setIsGoogleModalOpen(false);
-                      triggerRealGoogleAuth();
-                    }}
-                  >
-                    <GoogleIcon size={18} />
-                    <span>Abrir Confirmação Oficial da Google</span>
-                  </button>
-
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--portal-text-muted)', marginBottom: '0.5rem', textAlign: 'center' }}>
-                    OU SELECIONE UMA CONTA DE TESTE LOCAL
-                  </div>
-
-                  {GOOGLE_PRESET_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      className="google-account-btn"
-                      disabled={googleLoading}
-                      onClick={() => handleGoogleAuthAction(acc)}
-                    >
-                      <div className="google-account-avatar" style={{ backgroundColor: acc.bg }}>
-                        {acc.initial}
-                      </div>
-                      <div className="google-account-info">
-                        <span className="google-account-name">{acc.name}</span>
-                        <span className="google-account-email">{acc.email}</span>
-                      </div>
-                      <span className="google-account-action-tag">Aceder</span>
-                    </button>
-                  ))}
-
-                  {/* OPÇÃO DE INSERIR OUTRO EMAIL GOOGLE */}
-                  <button
-                    type="button"
-                    className="google-account-btn"
-                    style={{ borderStyle: 'dashed', borderColor: 'var(--portal-border)', marginTop: '0.4rem' }}
-                    onClick={() => {
-                      setShowCustomGoogle(true);
-                      setCustomGoogleError('');
-                    }}
-                  >
-                    <div className="google-account-avatar" style={{ backgroundColor: '#f1f5f9', color: 'var(--portal-text-sub)' }}>
-                      <UserPlus size={18} />
-                    </div>
-                    <div className="google-account-info">
-                      <span className="google-account-name">Utilizar outra conta Google...</span>
-                      <span className="google-account-email">Registar com qualquer e-mail @gmail.com</span>
-                    </div>
-                  </button>
-                </div>
-              ) : (
-                /* FORMULÁRIO PARA OUTRO EMAIL GOOGLE */
-                <form onSubmit={handleCustomGoogleSubmit} className="google-custom-form-wrap">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
-                    <strong style={{ fontSize: '0.9rem', color: 'var(--portal-text-main)' }}>
-                      Cadastrar Novo E-mail da Google
-                    </strong>
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomGoogle(false)}
-                      style={{ background: 'none', border: 'none', color: '#1a73e8', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      ← Voltar às contas
-                    </button>
-                  </div>
-
-                  <div className="form-group" style={{ marginBottom: '0.8rem' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Nome Completo *</label>
-                    <input
-                      type="text"
-                      className="auth-form-input"
-                      placeholder="Ex: Alberto Mário Mondlane"
-                      value={customGoogleName}
-                      onChange={(e) => setCustomGoogleName(e.target.value)}
-                      style={{ height: '44px', paddingLeft: '1rem' }}
-                      autoFocus
-                    />
-                  </div>
-
-                  <div className="form-group" style={{ marginBottom: '0.9rem' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700 }}>Endereço E-mail Google (@gmail.com) *</label>
-                    <input
-                      type="email"
-                      className="auth-form-input"
-                      placeholder="exemplo.candidato@gmail.com"
-                      value={customGoogleEmail}
-                      onChange={(e) => setCustomGoogleEmail(e.target.value)}
-                      style={{ height: '44px', paddingLeft: '1rem' }}
-                    />
-                  </div>
-
-                  {customGoogleError && (
-                    <div style={{ color: '#dc2626', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.8rem' }}>
-                      {customGoogleError}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="btn-auth-primary"
-                    disabled={googleLoading}
-                    style={{ height: '44px', background: 'linear-gradient(135deg, #1a73e8 0%, #1557b0 100%)', boxShadow: '0 4px 14px rgba(26, 115, 232, 0.4)' }}
-                  >
-                    <GoogleIcon size={18} />
-                    <span>{googleLoading ? 'A conectar com a Google...' : 'Cadastrar e Iniciar Sessão'}</span>
-                  </button>
-                </form>
-              )}
-
-              {/* RODAPÉ INFORMATIVO OFICIAL */}
-              <div className="google-modal-footer">
-                Para continuar, a Google partilhará o seu nome, endereço de e-mail e fotografia com a plataforma de Concursos Públicos do SERNIC.
-              </div>
-            </div>
-          </div>
         )}
 
         {/* MODAL DO COMPROVATIVO OFICIAL DE CANDIDATURA */}

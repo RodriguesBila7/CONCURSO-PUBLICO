@@ -42,8 +42,12 @@ function formatarData(valor) {
 }
 
 function csvEscape(v) {
-  const s = String(v ?? '');
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(v ?? '');
+  // Neutraliza CSV/Formula Injection (OWASP CWE-1236)
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  return /[";\n,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function Mensagem({ msg }) {

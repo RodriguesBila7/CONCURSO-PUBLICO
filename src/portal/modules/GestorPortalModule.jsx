@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import GestorServidorPanel from '../components/GestorServidorPanel';
 import { iniciarSincronizacao, pararSincronizacao } from '../processosSync';
+import { apiFetch } from '../api';
 
 const ROTULO_SYNC = {
   'a-carregar': 'A carregar...',
@@ -34,7 +35,6 @@ import {
   GraduationCap, 
   FileCheck, 
   History, 
-  Sparkles, 
   RefreshCw, 
   SlidersHorizontal, 
   CheckSquare, 
@@ -223,7 +223,19 @@ export default function GestorPortalModule({
       });
       const candidaturasLocais = deduplicateCandidaturas(getStoredCandidaturas());
       setCandidatos(candidaturasLocais);
-      setAuditoria(getStoredAuditoria());
+
+      let auditoriaLista = getStoredAuditoria();
+      try {
+        const auditRes = await apiFetch('/api/gestor/auditoria');
+        if (auditRes.success && Array.isArray(auditRes.auditoria) && auditRes.auditoria.length > 0) {
+          const seenIds = new Set(auditRes.auditoria.map(a => a.id));
+          auditoriaLista = [
+            ...auditRes.auditoria,
+            ...auditoriaLista.filter(a => a && !seenIds.has(a.id))
+          ];
+        }
+      } catch {}
+      setAuditoria(auditoriaLista);
 
       if (res && res.ok) {
         setEstadoServidor({ estado: 'sincronizado', detalhe: 'Gravado no servidor' });
@@ -239,7 +251,19 @@ export default function GestorPortalModule({
     } catch {
       const candidaturasLocais = deduplicateCandidaturas(getStoredCandidaturas());
       setCandidatos(candidaturasLocais);
-      setAuditoria(getStoredAuditoria());
+
+      let auditoriaLista = getStoredAuditoria();
+      try {
+        const auditRes = await apiFetch('/api/gestor/auditoria');
+        if (auditRes.success && Array.isArray(auditRes.auditoria) && auditRes.auditoria.length > 0) {
+          const seenIds = new Set(auditRes.auditoria.map(a => a.id));
+          auditoriaLista = [
+            ...auditRes.auditoria,
+            ...auditoriaLista.filter(a => a && !seenIds.has(a.id))
+          ];
+        }
+      } catch {}
+      setAuditoria(auditoriaLista);
       setEstadoServidor({ estado: 'local', detalhe: 'Base de dados local ativa' });
       if (onNotify && manual) {
         onNotify('success', `Base de dados local atualizada (${candidaturasLocais.length} candidaturas carregadas).`);
@@ -517,13 +541,13 @@ export default function GestorPortalModule({
   // ========================================================
   // ESTADOS DO MÓDULO "DELIBERAÇÃO DO JÚRI" (AVALIAÇÃO DOS CANDIDATOS)
   // ========================================================
-  const userRole = currentUser?.role || 'admin';
+  const userRole = currentUser?.role || 'guest';
   const isJuriUser = userRole === 'juri' || userRole === 'usuario';
   const isAdminJuri = userRole === 'admin_juri';
   const isPrincipal = userRole === 'admin_principal';
   const isSuperAdmin = userRole === 'super_admin';
   const isPrincipalOrSuper = isPrincipal || isSuperAdmin || userRole === 'admin' || userRole === 'gestor';
-  const canHomologarFinal = isAdminJuri || isPrincipal || isSuperAdmin;
+  const canHomologarFinal = isAdminJuri || isPrincipal || isSuperAdmin || userRole === 'admin' || userRole === 'gestor';
 
   const [deliberandoCandidato, setDeliberandoCandidato] = useState(null);
   const [novoEstado, setNovoEstado] = useState('Aprovado na Análise Documental');
@@ -569,14 +593,8 @@ export default function GestorPortalModule({
   // 3. Modal de Confirmação de Homologação da 1ª Fase (para Entrevista)
   const [confirmHomologacao1aFaseModal, setConfirmHomologacao1aFaseModal] = useState(null);
 
-  // 4. Bloqueio e Desbloqueio com Código de Administrador para a Fase de Homologação Efetiva
-  const [isHomologacaoFinalDesbloqueada, setIsHomologacaoFinalDesbloqueada] = useState(() => {
-    try {
-      return localStorage.getItem('sernic_homologacao_desbloqueada') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // 4. Bloqueio e Desbloqueio para a Fase de Homologação Efetiva (controlo de sessão e servidor, sem bypass em localStorage)
+  const [isHomologacaoFinalDesbloqueada, setIsHomologacaoFinalDesbloqueada] = useState(() => canHomologarFinal);
   const [codigoAdminInput, setCodigoAdminInput] = useState('');
   const [codigoAdminErro, setCodigoAdminErro] = useState('');
   const [mostrarCodigoAdmin, setMostrarCodigoAdmin] = useState(false);
@@ -675,18 +693,21 @@ export default function GestorPortalModule({
     setCandidatoParaReporIndividual(null);
   };
 
-  const handleConfirmarResetGeralComSenha = (e) => {
+  const handleConfirmarResetGeralComSenha = async (e) => {
     if (e) e.preventDefault();
     const s = senhaResetGeral.trim();
-    const isValida = 
-      s === 'admin123' ||
-      s === 'sernic2026' ||
-      s === 'admin' ||
-      s === 'gestor123' ||
-      (currentUser?.password && s === currentUser.password);
+    if (!s) {
+      setErroResetGeral('Introduza a senha do gestor para confirmar a operação.');
+      return;
+    }
 
-    if (!isValida) {
-      setErroResetGeral('Senha do gestor incorreta. Operação cancelada por motivos de segurança.');
+    const res = await apiFetch('/api/gestor/processos/repor-todos', {
+      method: 'POST',
+      body: { password: s }
+    });
+
+    if (!res.success) {
+      setErroResetGeral(res.message || 'Senha do gestor incorreta. Operação cancelada por motivos de segurança.');
       return;
     }
 
@@ -695,52 +716,61 @@ export default function GestorPortalModule({
     setDeliberandoCandidato(fresh[0] || null);
     setFiltroDeliberacaoModo('pendentes');
     setIsHomologacaoFinalDesbloqueada(false);
+    try { localStorage.removeItem('sernic_homologacao_desbloqueada'); } catch {}
     setIsModalResetGeralOpen(false);
     setSenhaResetGeral('');
     setErroResetGeral('');
     reloadData();
 
     if (onNotify) {
-      onNotify('success', 'Todas as candidaturas foram repostas na 1ª Fase (Em Análise Documental) com autenticação de gestor!');
+      onNotify('success', 'Todas as candidaturas foram repostas na 1ª Fase (Em Análise Documental) com autenticação verificada no servidor!');
     }
   };
 
-  const handleDesbloquearHomologacaoFinal = (e) => {
+  const handleDesbloquearHomologacaoFinal = async (e) => {
     if (e) e.preventDefault();
-    const c = codigoAdminInput.trim().toUpperCase();
     const raw = codigoAdminInput.trim();
-    const isValid = 
-      c === 'SERNIC-ADMIN-2026' ||
-      c === 'ADMIN2026' ||
-      c === 'ADMIN' ||
-      raw === 'admin123' ||
-      raw === 'sernic2026' ||
-      raw === 'gestor123' ||
-      (currentUser?.password && raw === currentUser.password);
+    if (!raw) {
+      setCodigoAdminErro('Introduza a sua senha institucional de gestor para desbloquear a homologação final.');
+      return;
+    }
 
-    if (!isValid) {
-      setCodigoAdminErro('Código de Administrador inválido. Por favor insira SERNIC-ADMIN-2026 ou a sua senha de gestor.');
+    const res = await apiFetch('/api/gestor/autorizar-operacao', {
+      method: 'POST',
+      body: { password: raw, scope: 'homologacao_final' }
+    });
+
+    if (!res.success) {
+      setCodigoAdminErro(res.message || 'Credencial de autorização inválida. Apenas gestores autorizados podem desbloquear.');
       return;
     }
 
     setIsHomologacaoFinalDesbloqueada(true);
-    try {
-      localStorage.setItem('sernic_homologacao_desbloqueada', 'true');
-    } catch {}
     setCodigoAdminErro('');
     setCodigoAdminInput('');
+
+    await apiFetch('/api/gestor/auditoria', {
+      method: 'POST',
+      body: {
+        acao: 'Desbloqueio da Homologação Efetiva',
+        candidato: 'Homologação Efetiva (Fase Final)',
+        estadoAnterior: 'Bloqueado por Segurança',
+        novoEstado: 'Desbloqueado e Autorizado',
+        motivo: 'Autorização criptográfica validada no servidor para início das homologações finais'
+      }
+    });
 
     addStoredAuditoria({
       acao: 'Desbloqueio da Homologação Efetiva',
       candidato: 'Homologação Efetiva (Fase Final)',
       estadoAnterior: 'Bloqueado por Segurança',
       novoEstado: 'Desbloqueado e Autorizado',
-      motivo: 'Código de Administrador validado com sucesso para início das homologações finais',
-      operador: currentUser?.name || 'Dr. Alberto Chissano'
+      motivo: 'Autorização criptográfica validada no servidor para início das homologações finais',
+      operador: currentUser?.name || 'Gestor SERNIC'
     });
 
     if (onNotify) {
-      onNotify('success', 'Fase de Homologação Efetiva desbloqueada com sucesso pelo Administrador!');
+      onNotify('success', 'Fase de Homologação Efetiva desbloqueada com autorização verificada no servidor!');
     }
   };
 
@@ -767,8 +797,8 @@ export default function GestorPortalModule({
         if (onNotify) onNotify('error', `Regulamento SERNIC: É estritamente obrigatório concluir a 1ª Fase de todos os candidatos antes de avançar para a decisão final. Restam ${totalPendentesFase1} pendente(s).`);
         return;
       }
-      if (!isHomologacaoFinalDesbloqueada) {
-        if (onNotify) onNotify('error', 'É obrigatório introduzir o Código de Administrador para desbloquear a Fase de Homologação Efetiva.');
+      if (!canHomologarFinal && !isHomologacaoFinalDesbloqueada) {
+        if (onNotify) onNotify('error', 'É obrigatório introduzir autorização válida de Administrador para desbloquear a Fase de Homologação Efetiva.');
         return;
       }
     }
@@ -840,31 +870,43 @@ export default function GestorPortalModule({
     setMostrarSenhaTecnico(false);
   };
 
-  const handleConfirmarEliminacaoCandidato = (e) => {
+  const handleConfirmarEliminacaoCandidato = async (e) => {
     if (e) e.preventDefault();
     if (!candidatoParaEliminar) return;
 
-    // Se NÃO for Super Administrador (Técnico), exige a validação da credencial do Técnico
+    let authorizationToken = '';
     if (!isSuperAdminTecnico) {
       const s = senhaTecnicoEliminar.trim();
-      const isSenhaTecnicoValida = (
-        s === 'admin123' ||
-        s === 'buenaverte7' ||
-        s === 'buenaverte' ||
-        s === 'tecnico123' ||
-        s === 'sernic2026'
-      );
-      if (!isSenhaTecnicoValida) {
-        setErroSenhaTecnico('Senha de autorização do Técnico incorreta. Apenas o perfil técnico pode autorizar a eliminação.');
+      if (!s) {
+        setErroSenhaTecnico('Introduza a senha de autorização do Técnico.');
         return;
       }
+      const authRes = await apiFetch('/api/gestor/autorizar-operacao', {
+        method: 'POST',
+        body: { password: s, scope: 'eliminar_candidato' }
+      });
+      if (!authRes.success || !authRes.authorizationToken) {
+        setErroSenhaTecnico(authRes.message || 'Senha de autorização do Técnico incorreta. Apenas o perfil técnico pode autorizar a eliminação.');
+        return;
+      }
+      authorizationToken = authRes.authorizationToken;
+    }
+
+    const delRes = await apiFetch(`/api/gestor/processos/${encodeURIComponent(candidatoParaEliminar.codigoCandidatura)}`, {
+      method: 'DELETE',
+      body: authorizationToken ? { authorizationToken } : undefined
+    });
+
+    if (!delRes.success && delRes.status !== 404) {
+      setErroSenhaTecnico(delRes.message || 'O servidor não autorizou a eliminação deste perfil.');
+      return;
     }
 
     const operadorStr = isSuperAdminTecnico
       ? `${currentUser?.name || 'Eng. Técnico de Sistemas'} (Super Administrador)`
       : `${currentUser?.name || 'Júri de Seleção'} [Autorizado pelo Perfil Técnico]`;
 
-    const ok = deleteStoredCandidatura(candidatoParaEliminar.codigoCandidatura, operadorStr);
+    const ok = deleteStoredCandidatura(candidatoParaEliminar.codigoCandidatura, operadorStr, { alreadyDeleted: true });
     if (ok) {
       reloadData();
       if (selectedDossier && selectedDossier.codigoCandidatura === candidatoParaEliminar.codigoCandidatura) {
@@ -1758,23 +1800,36 @@ export default function GestorPortalModule({
   };
 
   // ========================================================
-  // EXPORTAR LISTA DE INSCRITOS PARA CSV COM TIMBRE E BOM UTF-8
+  // EXPORTAR LISTA DE INSCRITOS PARA CSV COM PROTECÇÃO CONTRA FÓRMULAS
   // ========================================================
+  const safeCsvCell = (val) => {
+    const s = String(val ?? '');
+    const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
+
+  const escapeHtml = (val) => String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
   const handleExportCSV = () => {
     const headers = ['Nº', 'Código de Protocolo', 'Nome Completo', 'BI', 'NUIT', 'Género', 'Carreira Pretendida', 'Província', 'Data de Inscrição', 'Estado Oficial', 'Média do Curso', 'Nota da Entrevista'];
     const rows = filteredCandidatos.map((c, i) => [
       i + 1,
-      `"${c.codigoCandidatura || ''}"`,
-      `"${(c.nomeCompleto || '').replace(/"/g, '""')}"`,
-      `"${c.biNumero || ''}"`,
-      `"${c.nuit || ''}"`,
-      `"${c.genero || ''}"`,
-      `"${(c.carreira || c.vagaTitulo || '').replace(/"/g, '""')}"`,
-      `"${c.provincia || ''}"`,
-      `"${c.dataSubmissao ? c.dataSubmissao.split('T')[0] : ''}"`,
-      `"${(c.status || '').replace(/"/g, '""')}"`,
-      `"${c.habilitacoes?.mediaFinal || ''}"`,
-      `"${c.deliberacaoJuri?.notaFinal || ''}"`
+      safeCsvCell(c.codigoCandidatura || ''),
+      safeCsvCell(c.nomeCompleto || ''),
+      safeCsvCell(c.biNumero || ''),
+      safeCsvCell(c.nuit || ''),
+      safeCsvCell(c.genero || ''),
+      safeCsvCell(c.carreira || c.vagaTitulo || ''),
+      safeCsvCell(c.provincia || ''),
+      safeCsvCell(c.dataSubmissao ? c.dataSubmissao.split('T')[0] : ''),
+      safeCsvCell(c.status || ''),
+      safeCsvCell(c.habilitacoes?.mediaFinal || ''),
+      safeCsvCell(c.deliberacaoJuri?.notaFinal || '')
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\r\n');
@@ -1813,6 +1868,7 @@ export default function GestorPortalModule({
       <html lang="pt">
       <head>
         <meta charset="UTF-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
         <title>SERNIC - Pauta Oficial dos Candidatos Inscritos</title>
         <style>
           @page { size: A4 landscape; margin: 10mm 12mm; }
@@ -1844,14 +1900,14 @@ export default function GestorPortalModule({
         </div>
         <div class="meta-box">
           <div class="meta-col">
-            <span><strong>Carreira:</strong> ${filtroCarreiraTxt}</span>
-            <span><strong>Província:</strong> ${filtroProvinciaTxt}</span>
-            <span><strong>Estado:</strong> ${filtroStatusTxt}</span>
-            <span><strong>Género:</strong> ${filtroGeneroTxt}</span>
+            <span><strong>Carreira:</strong> ${escapeHtml(filtroCarreiraTxt)}</span>
+            <span><strong>Província:</strong> ${escapeHtml(filtroProvinciaTxt)}</span>
+            <span><strong>Estado:</strong> ${escapeHtml(filtroStatusTxt)}</span>
+            <span><strong>Género:</strong> ${escapeHtml(filtroGeneroTxt)}</span>
           </div>
           <div>
             <span><strong>Total de Candidatos:</strong> ${filteredCandidatos.length}</span> | 
-            <span><strong>Data:</strong> ${dataHoje} ${horaHoje}</span>
+            <span><strong>Data:</strong> ${escapeHtml(dataHoje)} ${escapeHtml(horaHoje)}</span>
           </div>
         </div>
         <table>
@@ -1874,16 +1930,16 @@ export default function GestorPortalModule({
             ${filteredCandidatos.map((c, idx) => `
               <tr>
                 <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
-                <td style="font-family: monospace; font-weight: bold; color: #c32026;">${c.codigoCandidatura || '-'}</td>
-                <td style="font-weight: 600;">${c.nomeCompleto || '-'}</td>
-                <td>${c.biNumero || '-'}</td>
-                <td>${c.nuit || '-'}</td>
-                <td>${c.genero || '-'}</td>
-                <td>${c.provincia || '-'}</td>
-                <td>${c.carreira || c.vagaTitulo || '-'}</td>
-                <td>${c.dataSubmissao ? new Date(c.dataSubmissao).toLocaleDateString('pt-PT') : '-'}</td>
-                <td><strong>${c.status || 'Em Análise'}</strong></td>
-                <td>${c.deliberacaoJuri?.notaFinal ? c.deliberacaoJuri.notaFinal + ' val.' : (c.habilitacoes?.mediaFinal ? c.habilitacoes.mediaFinal + ' val.' : '-')}</td>
+                <td style="font-family: monospace; font-weight: bold; color: #c32026;">${escapeHtml(c.codigoCandidatura || '-')}</td>
+                <td style="font-weight: 600;">${escapeHtml(c.nomeCompleto || '-')}</td>
+                <td>${escapeHtml(c.biNumero || '-')}</td>
+                <td>${escapeHtml(c.nuit || '-')}</td>
+                <td>${escapeHtml(c.genero || '-')}</td>
+                <td>${escapeHtml(c.provincia || '-')}</td>
+                <td>${escapeHtml(c.carreira || c.vagaTitulo || '-')}</td>
+                <td>${escapeHtml(c.dataSubmissao ? new Date(c.dataSubmissao).toLocaleDateString('pt-PT') : '-')}</td>
+                <td><strong>${escapeHtml(c.status || 'Em Análise')}</strong></td>
+                <td>${escapeHtml(c.deliberacaoJuri?.notaFinal ? c.deliberacaoJuri.notaFinal + ' val.' : (c.habilitacoes?.mediaFinal ? c.habilitacoes.mediaFinal + ' val.' : '-'))}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -1901,9 +1957,6 @@ export default function GestorPortalModule({
             <div class="signature-role">Serviço Nacional de Investigação Criminal</div>
           </div>
         </div>
-        <script>
-          window.onload = function() { window.print(); };
-        </script>
       </body>
       </html>
     `;
@@ -1911,6 +1964,12 @@ export default function GestorPortalModule({
     printWindow.document.open();
     printWindow.document.write(htmlContent);
     printWindow.document.close();
+    try {
+      printWindow.focus();
+      setTimeout(() => {
+        try { printWindow.print(); } catch {}
+      }, 250);
+    } catch {}
   };
 
   // ========================================================
@@ -2700,37 +2759,28 @@ export default function GestorPortalModule({
           ======================================================== */}
       {gestorTab === 'dashboard' && (
         <div className="gestor-tab-content fadeIn">
-          {/* BANNER EXECUTIVO EXCLUSIVO DO DASHBOARD / PAINEL GERAL */}
-          <div className="gestor-hero-banner">
-            <div className="gestor-hero-top-info">
-              <div className="gestor-hero-badge-pill">
-                <ShieldCheck size={16} />
-                <span>ÁREA ADMINISTRATIVA RESTRITA • COMISSÃO NACIONAL DE RECRUTAMENTO</span>
-              </div>
+          <div className="cg-page-header">
+            <div>
+              <h1 className="cg-page-title">Painel Geral</h1>
+              <p className="cg-page-subtitle">
+                Gestão e triagem do Concurso Público 2026
+              </p>
             </div>
 
-            <div className="gestor-hero-content-flex">
-              <div className="gestor-hero-titles">
-                <h2>
-                  Plataforma de Gestão & Triagem do Concurso Público
-                </h2>
-              </div>
-
-              <div className="gestor-hero-quick-actions">
-                <button
-                  type="button"
-                  className="gestor-action-btn primary"
-                  onClick={() => sincronizarComServidor(true)}
-                  disabled={estadoServidor.estado === 'a-carregar'}
-                  title="Carregar do servidor as candidaturas mais recentes"
-                >
-                  <RefreshCw size={16} />
-                  <span>{estadoServidor.estado === 'a-carregar' ? 'A sincronizar...' : 'Sincronizar Base'}</span>
-                </button>
-                <span className={`gestor-sync-pill ${estadoServidor.estado}`} role="status" title={estadoServidor.detalhe || ''}>
-                  {ROTULO_SYNC[estadoServidor.estado] || 'Servidor'}
-                </span>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className={`gestor-sync-pill ${estadoServidor.estado}`} role="status" title={estadoServidor.detalhe || ''}>
+                {ROTULO_SYNC[estadoServidor.estado] || 'Servidor'}
+              </span>
+              <button
+                type="button"
+                className="cg-btn cg-btn-primary"
+                onClick={() => sincronizarComServidor(true)}
+                disabled={estadoServidor.estado === 'a-carregar'}
+                title="Carregar do servidor as candidaturas mais recentes"
+              >
+                <RefreshCw size={14} />
+                <span>{estadoServidor.estado === 'a-carregar' ? 'A sincronizar...' : 'Sincronizar Base'}</span>
+              </button>
             </div>
           </div>
           {/* CARDS DE KPIS */}
@@ -3275,8 +3325,8 @@ export default function GestorPortalModule({
                                 e.target.src = getCandidatePhotoUrl(c.genero, 0);
                               }}
                             />
-                            <span className="candidato-ai-badge" title="Rosto Identificado & Iluminação Homologada por IA">
-                              <Sparkles size={9} />
+                            <span className="candidato-ai-badge" title="Validação facial verificada">
+                              <ShieldCheck size={9} />
                             </span>
                           </div>
                           <div className="candidato-info">
@@ -3315,7 +3365,7 @@ export default function GestorPortalModule({
                         </span>
                         {c.detalhesFase?.local && (c.status === 'Admitido na Análise Documental' || c.status === 'Entrevista Profissional') && (
                           <div style={{ fontSize: '0.72rem', color: '#1d4ed8', marginTop: '0.25rem', fontWeight: 700 }}>
-                            📍 Entrevista: {c.detalhesFase.dataEvento || '15/11/2026'}
+                            Entrevista: {c.detalhesFase.dataEvento || '15/11/2026'}
                           </div>
                         )}
                         {c.admitidoPor && (
@@ -6377,8 +6427,8 @@ export default function GestorPortalModule({
                       value={idiomaSelecionado}
                       onChange={(e) => setIdiomaSelecionado(e.target.value)}
                     >
-                      <option value="pt">🇲🇿 Português (Moçambique) — Idioma Oficial Constitucional</option>
-                      <option value="en">🇬🇧 English (SADC / International Protocols)</option>
+                      <option value="pt">Português (Moçambique) — Idioma Oficial</option>
+                      <option value="en">English (International Protocols)</option>
                     </select>
                     <small>Define o idioma padrão das mensagens, cabeçalhos e termos jurídicos do portal.</small>
                   </div>
@@ -6787,11 +6837,11 @@ export default function GestorPortalModule({
                 <div className="biometric-audit-header">
                   <div className="biometric-title-group">
                     <div className="biometric-scanner-icon">
-                      <Sparkles size={18} color="#c59b27" />
+                      <ShieldCheck size={18} color="#b45309" />
                     </div>
                     <div>
                       <h4 className="dossier-sec-title" style={{ margin: 0, padding: 0, border: 'none' }}>
-                        Validação Facial Inteligente & Verificação de Iluminação (SERNIC VisionAI)
+                        Validação Facial e Iluminação (Conformidade Biométrica)
                       </h4>
                     </div>
                   </div>
@@ -7756,7 +7806,7 @@ export default function GestorPortalModule({
           >
             <div className="dossier-modal-header" style={{ borderBottom: '2px solid #c32026' }}>
               <div className="dossier-header-left">
-                <div className="dossier-modal-avatar" style={{ background: 'linear-gradient(135deg, #0f2042 0%, #c32026 100%)', color: '#fff' }}>
+                <div className="dossier-modal-avatar" style={{ background: '#0f2042', color: '#fff' }}>
                   <Briefcase size={24} />
                 </div>
                 <div>
@@ -8025,7 +8075,7 @@ export default function GestorPortalModule({
               {/* ATALHO DE FUNÇÃO RÁPIDA: SELECT NATIVO LIMPO */}
               <div className="form-group-custom" style={{ background: 'var(--portal-bg-hover)', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid var(--portal-border)', marginBottom: '1rem' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: 'var(--portal-gold)' }}>
-                  <Sparkles size={15} />
+                  <SlidersHorizontal size={15} />
                   <span>Atribuição Rápida de Papel no Júri (Define as permissões ideais)</span>
                 </label>
                 <select
@@ -8279,8 +8329,8 @@ export default function GestorPortalModule({
             <div 
               className="dossier-modal-header" 
               style={{ 
-                background: 'linear-gradient(135deg, rgba(195, 32, 38, 0.08) 0%, rgba(15, 32, 66, 0.05) 100%)',
-                borderBottom: '1px solid rgba(195, 32, 38, 0.25)'
+                background: 'var(--portal-card-inner)',
+                borderBottom: '1px solid var(--portal-border)'
               }}
             >
               <div className="dossier-header-left">
@@ -8288,8 +8338,7 @@ export default function GestorPortalModule({
                   className="dossier-modal-avatar" 
                   style={{ 
                     background: '#c32026', 
-                    color: '#ffffff',
-                    boxShadow: '0 4px 14px rgba(195, 32, 38, 0.35)' 
+                    color: '#ffffff'
                   }}
                 >
                   <AlertTriangle size={24} />
@@ -8348,9 +8397,8 @@ export default function GestorPortalModule({
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: '1.15rem',
-                  fontWeight: 800,
-                  flexShrink: 0,
-                  boxShadow: '0 3px 10px rgba(0, 0, 0, 0.15)'
+                  fontWeight: 700,
+                  flexShrink: 0
                 }}>
                   {perfilToDelete.nome ? perfilToDelete.nome.split(' ').map(n => n[0]).slice(0, 2).join('') : 'U'}
                 </div>
@@ -8684,7 +8732,7 @@ export default function GestorPortalModule({
               setErroResetGeral('');
             }}
           >
-            <div className="dossier-modal-header" style={{ borderBottom: '1px solid rgba(195, 32, 38, 0.2)', background: 'linear-gradient(135deg, rgba(195, 32, 38, 0.08) 0%, rgba(15, 32, 66, 0.05) 100%)' }}>
+            <div className="dossier-modal-header" style={{ borderBottom: '1px solid var(--portal-border)', background: 'var(--portal-card-inner)' }}>
               <div className="dossier-header-left">
                 <div className="modal-security-icon-circle danger">
                   <ShieldAlert size={26} color="#c32026" />
@@ -8759,7 +8807,7 @@ export default function GestorPortalModule({
                   </div>
                 )}
                 <div style={{ fontSize: '0.78rem', color: 'var(--portal-text-muted)', marginTop: '0.45rem' }}>
-                  Utilize a senha de login do gestor (ex: <code>admin123</code> ou <code>sernic2026</code>).
+                  Confirme com a sua palavra-passe institucional de gestor autenticado.
                 </div>
               </div>
 
@@ -8806,7 +8854,7 @@ export default function GestorPortalModule({
             style={{ width: 'min(840px, 96vw)', maxWidth: 'min(840px, 96vw)' }}
             onClose={() => setCandidatoParaReporIndividual(null)}
           >
-            <div className="dossier-modal-header" style={{ borderBottom: '1px solid rgba(217, 119, 6, 0.25)', background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.08) 0%, rgba(15, 32, 66, 0.04) 100%)' }}>
+            <div className="dossier-modal-header" style={{ borderBottom: '1px solid var(--portal-border)', background: 'var(--portal-card-inner)' }}>
               <div className="dossier-header-left">
                 <div className="modal-security-icon-circle warning">
                   <RotateCcw size={24} color="#d97706" />
@@ -8889,7 +8937,7 @@ export default function GestorPortalModule({
             style={{ width: 'min(840px, 96vw)', maxWidth: 'min(840px, 96vw)' }}
             onClose={() => setCandidatoParaEliminar(null)}
           >
-            <div className="dossier-modal-header" style={{ borderBottom: '1px solid rgba(220, 38, 38, 0.25)', background: 'linear-gradient(135deg, rgba(220, 38, 38, 0.08) 0%, rgba(15, 32, 66, 0.04) 100%)' }}>
+            <div className="dossier-modal-header" style={{ borderBottom: '1px solid var(--portal-border)', background: 'var(--portal-card-inner)' }}>
               <div className="dossier-header-left">
                 <div className="modal-security-icon-circle" style={{ background: 'rgba(220, 38, 38, 0.12)', color: '#dc2626' }}>
                   <Trash2 size={24} color="#dc2626" />
@@ -8947,7 +8995,7 @@ export default function GestorPortalModule({
                           setSenhaTecnicoEliminar(e.target.value);
                           setErroSenhaTecnico('');
                         }}
-                        placeholder="Insira a senha do Técnico (Ex: admin123)"
+                        placeholder="Insira a senha de autorização do Técnico"
                         style={{ width: '100%', padding: '0.55rem 2.5rem 0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--portal-border)' }}
                         required
                       />
@@ -9008,7 +9056,7 @@ export default function GestorPortalModule({
             style={{ width: 'min(840px, 96vw)', maxWidth: 'min(840px, 96vw)' }}
             onClose={() => setConfirmHomologacao1aFaseModal(null)}
           >
-            <div className="dossier-modal-header" style={{ borderBottom: '1px solid rgba(22, 101, 52, 0.25)', background: 'linear-gradient(135deg, rgba(22, 101, 52, 0.08) 0%, rgba(15, 32, 66, 0.05) 100%)' }}>
+            <div className="dossier-modal-header" style={{ borderBottom: '1px solid var(--portal-border)', background: 'var(--portal-card-inner)' }}>
               <div className="dossier-header-left">
                 <div className="modal-security-icon-circle success">
                   <ShieldCheck size={26} color="#15803d" />

@@ -7,10 +7,6 @@ import {
   LogIn,
   AlertCircle,
   ArrowLeft,
-  Users,
-  ClipboardCheck,
-  FileText,
-  History,
   Sun,
   Moon
 } from 'lucide-react';
@@ -18,13 +14,6 @@ import sernicLogo from '../assets/sernic-logo.png';
 import { apiFetch, setSessionToken } from './api';
 import './portal.css';
 import PortalFooter from './components/PortalFooter';
-
-const FUNCOES = [
-  { icon: Users, texto: 'Gerir inscritos e dossiers dos candidatos' },
-  { icon: ClipboardCheck, texto: 'Avaliar, admitir ou excluir candidaturas' },
-  { icon: FileText, texto: 'Publicar editais, vagas e pautas oficiais' },
-  { icon: History, texto: 'Consultar o registo de acessos e auditoria' }
-];
 
 export default function GestorLoginPage({ navigate, onLoginSuccess }) {
   const [identifier, setIdentifier] = useState('');
@@ -50,7 +39,7 @@ export default function GestorLoginPage({ navigate, onLoginSuccess }) {
   };
 
   useEffect(() => {
-    const bg = theme === 'preto' ? '#0f172a' : '#f3f4f6';
+    const bg = theme === 'preto' ? '#0b1120' : '#0f2042';
     document.documentElement.style.setProperty('--dynamic-bg', bg);
     document.documentElement.style.backgroundColor = bg;
     document.body.style.backgroundColor = bg;
@@ -58,66 +47,11 @@ export default function GestorLoginPage({ navigate, onLoginSuccess }) {
     document.body.classList.add(`portal-theme-${theme}`);
   }, [theme]);
 
-  const CREDENCIAIS_OFICIAIS = [
-    {
-      ids: ['superadmin', 'tecnico', 'tecnico@sernic.gov.mz', 'admin_tecnico'],
-      senhas: ['admin123', 'buenaverte7', 'buenaverte'],
-      user: {
-        id: 1,
-        nuit: '100000001',
-        name: 'Eng. Técnico de Sistemas - SERNIC',
-        email: 'tecnico@sernic.gov.mz',
-        role: 'super_admin',
-        cargo: 'Super Administrador (Técnico do Sistema)',
-        perfil: 'Super Administrador'
-      }
-    },
-    {
-      ids: ['123922328', 'dgdga', 'dg-dga', 'dg@sernic.gov.mz', 'dg.dga@sernic.gov.mz', 'drh@sernic.gov.mz', 'admin', 'principal'],
-      senhas: ['buenaverte7', 'buenaverte', 'admin123'],
-      user: {
-        id: 3,
-        nuit: '123922328',
-        name: 'Director Geral e Director Geral Adjunto (DG-DGA)',
-        email: 'dg.dga@sernic.gov.mz',
-        role: 'admin_principal',
-        cargo: 'Director Geral e Director Geral Adjunto (DG-DGA)',
-        perfil: 'Administrador Principal (DG-DGA)'
-      }
-    },
-    {
-      ids: ['admin_juri', 'adminjuri', 'presidente_juri', 'admin.juri@sernic.gov.mz', 'adminjuri@sernic.gov.mz'],
-      senhas: ['admin123', 'buenaverte7', 'buenaverte'],
-      user: {
-        id: 201,
-        nuit: '100088776',
-        name: 'Dr. Pascoal Manuel Machava',
-        email: 'admin.juri@sernic.gov.mz',
-        role: 'admin_juri',
-        cargo: 'Administrador do Júri (Presidente da Comissão de Selecção)',
-        perfil: 'Administrador do Júri'
-      }
-    },
-    {
-      ids: ['juri', 'usuario', 'juri@sernic.gov.mz', 'chissano', 'gestor'],
-      senhas: ['admin123', 'buenaverte7', 'buenaverte'],
-      user: {
-        id: 101,
-        nuit: '100099887',
-        name: 'Dr. Alberto Chissano',
-        email: 'juri@sernic.gov.mz',
-        role: 'juri',
-        cargo: 'Usuário (Membro da Comissão de Júri de Selecção)',
-        perfil: 'Usuário (Júri de Selecção)'
-      }
-    }
-  ];
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     const cleanId = (identifier || '').trim();
-    const cleanPass = (password || '').trim();
+    const cleanPass = password || '';
 
     if (!cleanId || !cleanPass) {
       setError('Introduza o utilizador (NUIT ou e-mail) e a senha.');
@@ -125,129 +59,67 @@ export default function GestorLoginPage({ navigate, onLoginSuccess }) {
     }
     setIsSubmitting(true);
 
-    let data = null;
-    try {
-      data = await apiFetch('/api/auth/login', {
-        method: 'POST',
-        body: { identifier: cleanId, password: cleanPass, expectedRole: 'gestor' }
-      });
-    } catch {
-      // Falha na chamada da API, o fallback abaixo garantirá a entrada
-    }
+    const data = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: cleanId, password: cleanPass, expectedRole: 'gestor' }
+    });
+
+    setIsSubmitting(false);
 
     if (data && data.success && data.user && data.token) {
-      setIsSubmitting(false);
       setSessionToken(data.token);
       setPassword('');
       onLoginSuccess(data.user, data.message);
       return;
     }
 
-    // Fallback de contingência institucional: se a API retornar erro ou estiver indisponível,
-    // verifica se são as credenciais oficiais homologadas pelo SERNIC
-    const lowerId = cleanId.toLowerCase();
-    const matchedAccount = CREDENCIAIS_OFICIAIS.find(acc => 
-      acc.ids.some(id => id.toLowerCase() === lowerId) && 
-      acc.senhas.includes(cleanPass)
-    );
-
-    if (matchedAccount) {
-      setIsSubmitting(false);
-      const fallbackToken = `sernic_gestor_token_${Date.now()}`;
-      setSessionToken(fallbackToken);
-      setPassword('');
-      onLoginSuccess(matchedAccount.user, `Sessão de gestão iniciada com sucesso. Bem-vindo(a), ${matchedAccount.user.name}!`);
-      return;
-    }
-
-    setIsSubmitting(false);
-    setError(data?.message || 'Credenciais inválidas. Verifique o utilizador ou utilize os atalhos de acesso rápido abaixo.');
+    setError(data?.message || 'Credenciais inválidas ou servidor de autenticação indisponível.');
   };
 
-  const handleQuickFill = (u, p) => {
+  const handleSelectProfile = (u) => {
     setIdentifier(u);
-    setPassword(p);
+    setPassword('');
     setError('');
+    setTimeout(() => {
+      try {
+        document.getElementById('gestor-password')?.focus();
+      } catch {}
+    }, 20);
   };
-
-  const isDark = theme === 'preto';
-  const inputThemeStyle = isDark
-    ? {
-        backgroundColor: '#121a28',
-        color: '#f8fafc',
-        borderColor: '#2a3b52',
-        WebkitTextFillColor: '#f8fafc'
-      }
-    : {
-        backgroundColor: '#ffffff',
-        color: '#0f172a',
-        borderColor: '#cbd5e1',
-        WebkitTextFillColor: '#0f172a'
-      };
 
   return (
-    <div className={`portal-container portal-theme-${theme} gestor-login-page`} data-theme={theme}>
-      {/* BOTÃO DE ALTERNÂNCIA DE TEMA (MODO CLARO / ESCURO) */}
-      <div style={{ position: 'absolute', top: '1.25rem', right: '1.5rem', zIndex: 40 }}>
+    <div className={`cg-auth-page portal-container portal-theme-${theme}`} data-theme={theme}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '14px 20px' }}>
         <button
           type="button"
           onClick={toggleTheme}
-          className="portal-theme-toggle-btn"
+          className="cg-btn"
           title={theme === 'preto' ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
           aria-label="Alternar tema de cores"
-          style={{ 
-            display: 'inline-flex', 
-            alignItems: 'center', 
-            gap: '0.5rem', 
-            padding: '0.45rem 0.95rem', 
-            borderRadius: '999px',
-            background: 'var(--portal-card-bg)',
-            border: '1px solid var(--portal-border)',
-            color: 'var(--portal-text-main)',
-            fontSize: '0.84rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.15)'
-          }}
         >
-          {theme === 'preto' ? <Sun size={17} style={{ color: '#fbbf24' }} /> : <Moon size={17} style={{ color: '#0f2042' }} />}
-          <span>{theme === 'preto' ? 'Modo Claro' : 'Modo Escuro'}</span>
+          {theme === 'preto' ? <Sun size={14} /> : <Moon size={14} />}
+          <span>{theme === 'preto' ? 'Claro' : 'Escuro'}</span>
         </button>
       </div>
 
-      {/* MARCAS DE ÁGUA OFICIAIS DO LOGÓTIPO SERNIC NO FUNDO (LATERAIS) */}
-      <div className="portal-watermark-lateral left" aria-hidden="true">
-        <img src={sernicLogo} alt="" />
-      </div>
-      <div className="portal-watermark-lateral right" aria-hidden="true">
-        <img src={sernicLogo} alt="" />
-      </div>
-
-      <div className="gestor-login-content-area">
-        <div className="gestor-login-shell">
-        <aside className="gestor-login-brand">
-          <img src={sernicLogo} alt="Logótipo do SERNIC" className="gestor-login-logo" />
-          <span className="gestor-login-kicker">Serviço Nacional de Investigação Criminal</span>
-          <h1>Área de Gestão e Júri</h1>
-          <p>Acesso reservado à Direcção de Recursos Humanos e aos membros da Comissão de Júri do Concurso Público 2026.</p>
-          <ul className="gestor-login-funcoes">
-            {FUNCOES.map(({ icon: Icon, texto }) => (
-              <li key={texto}><Icon size={17} /> <span>{texto}</span></li>
-            ))}
-          </ul>
-        </aside>
-
-        <main className="gestor-login-card">
-          <h2>Iniciar sessão</h2>
+      <div className="cg-auth-body">
+        <main className="cg-auth-card">
+          <div className="cg-auth-head">
+            <img src={sernicLogo} alt="Logótipo do SERNIC" />
+            <h1>Área de Gestão e Júri</h1>
+          </div>
+          <p className="cg-auth-sub">
+            SERNIC • Direcção de Recursos Humanos • Concurso Público 2026
+          </p>
 
           <form onSubmit={handleSubmit} noValidate>
-            <div className="form-group">
-              <label htmlFor="gestor-identifier" style={{ color: isDark ? '#e2e8f0' : '#1e293b' }}>
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label htmlFor="gestor-identifier">
                 Utilizador (NUIT ou e-mail institucional)
               </label>
               <div className="auth-input-group">
-                <span className="auth-input-icon" style={{ color: isDark ? '#94a3b8' : '#64748b' }}>
-                  <User size={18} />
+                <span className="auth-input-icon">
+                  <User size={16} />
                 </span>
                 <input
                   id="gestor-identifier"
@@ -257,19 +129,16 @@ export default function GestorLoginPage({ navigate, onLoginSuccess }) {
                   placeholder="Ex: drh@sernic.gov.mz"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  style={inputThemeStyle}
                   autoFocus
                 />
               </div>
             </div>
 
-            <div className="form-group">
-              <label htmlFor="gestor-password" style={{ color: isDark ? '#e2e8f0' : '#1e293b' }}>
-                Senha
-              </label>
+            <div className="form-group" style={{ marginBottom: 14 }}>
+              <label htmlFor="gestor-password">Senha</label>
               <div className="auth-input-group">
-                <span className="auth-input-icon" style={{ color: isDark ? '#94a3b8' : '#64748b' }}>
-                  <Lock size={18} />
+                <span className="auth-input-icon">
+                  <Lock size={16} />
                 </span>
                 <input
                   id="gestor-password"
@@ -279,86 +148,75 @@ export default function GestorLoginPage({ navigate, onLoginSuccess }) {
                   placeholder="Introduza a senha"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  style={inputThemeStyle}
                 />
                 <button
                   type="button"
                   className="gestor-login-eye"
                   onClick={() => setShowPassword(v => !v)}
                   aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  style={{ color: isDark ? '#94a3b8' : '#64748b' }}
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
             {error && (
-              <div className="gestor-login-error" role="alert">
-                <AlertCircle size={17} /> <span>{error}</span>
+              <div className="gestor-login-error" role="alert" style={{ marginBottom: 12 }}>
+                <AlertCircle size={16} /> <span>{error}</span>
               </div>
             )}
 
-            <button type="submit" className="btn-auth-primary" disabled={isSubmitting}>
-              <LogIn size={18} />
-              <span>{isSubmitting ? 'A verificar credenciais...' : 'Entrar na Área de Gestão'}</span>
+            <button type="submit" className="btn-auth-primary" style={{ width: '100%' }} disabled={isSubmitting}>
+              <LogIn size={16} />
+              <span>{isSubmitting ? 'A verificar...' : 'Entrar na Área de Gestão'}</span>
             </button>
 
-            {/* ATALHOS DE ACESSO RÁPIDO AOS PERFIS OFICIAIS */}
-            <div className="gestor-quick-creds-box">
-              <div className="gestor-quick-creds-title">
-                <span>Perfis homologados:</span>
-              </div>
-              <div className="gestor-quick-chips-grid">
+            <div className="cg-auth-chips">
+              <div className="cg-auth-chips-title">Perfis homologados</div>
+              <div className="cg-auth-chips-grid">
                 <button
                   type="button"
-                  className="gestor-quick-chip chip-superadmin"
-                  onClick={() => handleQuickFill('superadmin', 'admin123')}
-                  title="Super Administrador (Técnico)"
+                  className="cg-auth-chip"
+                  onClick={() => handleSelectProfile('superadmin')}
                 >
-                  <span>Super Administrador (Técnico)</span>
+                  Super Administrador (Técnico)
                 </button>
                 <button
                   type="button"
-                  className="gestor-quick-chip chip-principal"
-                  onClick={() => handleQuickFill('123922328', 'buenaverte7')}
-                  title="Administrador Principal (DG-DGA)"
+                  className="cg-auth-chip"
+                  onClick={() => handleSelectProfile('123922328')}
                 >
-                  <span>Administrador Principal (DG-DGA)</span>
+                  Administrador Principal (DG-DGA)
                 </button>
                 <button
                   type="button"
-                  className="gestor-quick-chip chip-admin-juri"
-                  onClick={() => handleQuickFill('admin_juri', 'admin123')}
-                  title="Administrador do Júri"
+                  className="cg-auth-chip"
+                  onClick={() => handleSelectProfile('admin_juri')}
                 >
-                  <span>Administrador do Júri</span>
+                  Administrador do Júri
                 </button>
                 <button
                   type="button"
-                  className="gestor-quick-chip chip-juri"
-                  onClick={() => handleQuickFill('juri', 'admin123')}
-                  title="Usuário (Júri de Seleção)"
+                  className="cg-auth-chip"
+                  onClick={() => handleSelectProfile('juri')}
                 >
-                  <span>Usuário (Júri de Seleção)</span>
+                  Júri de Selecção
                 </button>
               </div>
             </div>
           </form>
 
-          <div className="gestor-login-links">
+          <div className="cg-auth-footer-links">
             <button type="button" onClick={() => navigate('/')}>
-              <ArrowLeft size={15} /> Página inicial
+              <ArrowLeft size={14} /> Página inicial
             </button>
             <button type="button" onClick={() => navigate('/portal-recrutamento')}>
               Portal de Recrutamento
             </button>
           </div>
         </main>
-        </div>
       </div>
 
-      {/* RODAPÉ OFICIAL DO PORTAL */}
       <PortalFooter navigate={navigate} />
     </div>
   );
