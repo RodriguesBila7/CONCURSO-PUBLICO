@@ -254,6 +254,10 @@ export default function LoginModule({
   // Autenticação OAuth 2.0 oficial com validação criptográfica no servidor
   const triggerRealGoogleAuth = (mode = 'auth') => {
     setLoginError('');
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com')) {
+      setLoginError('Configuração Google OAuth em falta (VITE_GOOGLE_CLIENT_ID). Utilize NUIT/E-mail e Palavra-passe.');
+      return;
+    }
     setGoogleLoading(true);
 
     const executeTokenFlow = () => {
@@ -285,7 +289,11 @@ export default function LoginModule({
             setGoogleLoading(false);
 
             if (!data.success) {
-              setLoginError(data.message || 'Falha na validação criptográfica com a Google.');
+              if (data.status === 0 || !data.message) {
+                setLoginError('Servidor de autenticação indisponível neste ambiente. Não foi possível concluir o início de sessão com Google.');
+              } else {
+                setLoginError(data.message);
+              }
               return;
             }
 
@@ -311,8 +319,13 @@ export default function LoginModule({
             setAuthTab('google_complete_profile');
             if (onNotify) onNotify('info', 'Conta Google confirmada. Introduza o seu BI e NUIT para concluir o registo.');
           },
-          error_callback: () => {
+          error_callback: (err) => {
             setGoogleLoading(false);
+            if (err?.type === 'popup_failed_to_open') {
+              setLoginError('A janela da Google foi bloqueada pelo navegador. Permita pop-ups para este site e tente novamente.');
+            } else if (err?.type && err.type !== 'popup_closed') {
+              setLoginError(`Não foi possível abrir a autenticação Google (${err.type}). Utilize NUIT/E-mail e Palavra-passe.`);
+            }
           }
         });
 
@@ -332,10 +345,10 @@ export default function LoginModule({
         if (window.google?.accounts?.oauth2) {
           clearInterval(interval);
           executeTokenFlow();
-        } else if (attempts > 15) {
+        } else if (attempts > 40) {
           clearInterval(interval);
           setGoogleLoading(false);
-          setLoginError('Não foi possível carregar o serviço Google Identity Services. Utilize o login tradicional.');
+          setLoginError('Não foi possível carregar o serviço Google Identity Services. Verifique a sua ligação ou utilize o login tradicional.');
         }
       }, 150);
     }
@@ -951,6 +964,13 @@ export default function LoginModule({
                 <GoogleIcon />
                 <span>{googleLoading ? 'A confirmar com Google...' : 'Continuar com Google'}</span>
               </button>
+
+              {loginError && (
+                <div style={{ marginTop: '0.85rem', padding: '0.8rem 1rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '10px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <AlertCircle size={17} style={{ flexShrink: 0 }} />
+                  <span>{loginError}</span>
+                </div>
+              )}
 
               <div className="auth-or-divider">
                 <span>ou preencha manualmente</span>
