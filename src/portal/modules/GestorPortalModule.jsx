@@ -2590,17 +2590,22 @@ export default function GestorPortalModule({
     if (onNotify) onNotify('info', `Paleta "${target.nome}" eliminada do sistema.`);
   };
 
-  // 3.2 Aplicar Cor Institucional / Modo / Marca d'água
+  // 3.2 Aplicar Cor Institucional / Modo / Marca d'água (Controlo exclusivo do administrador)
   const handleApplyThemeColor = (cor) => {
     setTemaCorSelecionada(cor);
     document.documentElement.style.setProperty('--sernic-primary', cor);
     document.documentElement.style.setProperty('--portal-primary', cor);
     try {
       localStorage.setItem('sernic_portal_theme_color', cor);
+      window.dispatchEvent(new Event('sernic-theme-updated'));
     } catch {}
     const updated = { ...definicoes, corDestaque: cor };
     setDefinicoes(updated);
     saveStoredDefinicoes(updated);
+    apiFetch('/api/settings', {
+      method: 'POST',
+      body: { customColor: cor, randomColors: false }
+    }).catch(() => {});
     if (onNotify) onNotify('success', `Cor institucional aplicada.`);
   };
 
@@ -2612,10 +2617,15 @@ export default function GestorPortalModule({
       document.documentElement.style.setProperty('--dynamic-bg', bg);
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
+      window.dispatchEvent(new Event('sernic-theme-updated'));
     } catch {}
     const updated = { ...definicoes, temaPadrao: mode };
     setDefinicoes(updated);
     saveStoredDefinicoes(updated);
+    apiFetch('/api/settings', {
+      method: 'POST',
+      body: { theme: mode === 'preto' ? 'dark' : 'default_red' }
+    }).catch(() => {});
     if (onNotify) onNotify('info', `Modo alternado para: ${mode === 'preto' ? 'Modo Preto' : 'Modo Claro'}.`);
   };
 

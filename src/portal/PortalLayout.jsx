@@ -48,10 +48,45 @@ export default function PortalLayout({
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [adminAccentColor, setAdminAccentColor] = useState(() => {
+    try {
+      const c = localStorage.getItem('sernic_portal_theme_color');
+      return c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#c32026';
+    } catch {
+      return '#c32026';
+    }
+  });
+
+  useEffect(() => {
+    const syncAdminTheme = () => {
+      try {
+        const savedTheme = localStorage.getItem('sernic_portal_theme');
+        if (savedTheme === 'claro' || savedTheme === 'preto') {
+          setPortalTheme(savedTheme);
+        }
+        const savedColor = localStorage.getItem('sernic_portal_theme_color');
+        if (savedColor && /^#[0-9a-fA-F]{6}$/.test(savedColor)) {
+          setAdminAccentColor(savedColor);
+        }
+      } catch {}
+    };
+    window.addEventListener('sernic-theme-updated', syncAdminTheme);
+    window.addEventListener('storage', syncAdminTheme);
+    return () => {
+      window.removeEventListener('sernic-theme-updated', syncAdminTheme);
+      window.removeEventListener('storage', syncAdminTheme);
+    };
+  }, []);
 
   useEffect(() => {
     try {
-      localStorage.setItem('sernic_portal_theme', portalTheme);
+      document.documentElement.style.setProperty('--sernic-primary', adminAccentColor);
+      document.documentElement.style.setProperty('--portal-primary', adminAccentColor);
+    } catch {}
+  }, [adminAccentColor]);
+
+  useEffect(() => {
+    try {
       const bg = portalTheme === 'preto' ? '#0f172a' : '#f3f4f6';
       document.documentElement.style.setProperty('--dynamic-bg', bg);
       document.documentElement.style.backgroundColor = bg;
@@ -64,7 +99,14 @@ export default function PortalLayout({
   }, [portalTheme]);
 
   const togglePortalTheme = () => {
-    setPortalTheme(prev => (prev === 'claro' ? 'preto' : 'claro'));
+    setPortalTheme(prev => {
+      const next = prev === 'claro' ? 'preto' : 'claro';
+      try {
+        localStorage.setItem('sernic_portal_theme', next);
+        window.dispatchEvent(new Event('sernic-theme-updated'));
+      } catch {}
+      return next;
+    });
   };
 
   const cleanPath = (currentPath || '').split('?')[0].split('#')[0];
@@ -138,10 +180,19 @@ export default function PortalLayout({
     navigate(targetPath);
   };
 
+  const handleExitToMainMenu = () => {
+    setIsMobileMenuOpen(false);
+    if (currentUser && onLogout) {
+      onLogout();
+    } else {
+      navigate('/');
+    }
+  };
+
   if (!isGestorRoute) {
     return (
       <div className={`cg-public-shell portal-container portal-theme-${portalTheme}`}>
-        <header className="cg-public-header">
+        <header className="cg-public-header" style={{ borderBottomColor: adminAccentColor }}>
           <div className="cg-public-header-inner">
             <button
               type="button"
@@ -167,6 +218,16 @@ export default function PortalLayout({
                   {item.label}
                 </button>
               ))}
+              <button
+                type="button"
+                className="cg-public-nav-link cg-public-nav-exit"
+                onClick={handleExitToMainMenu}
+                title="Voltar ao menu principal"
+                aria-label="Sair para o menu principal"
+              >
+                <LogOut size={14} />
+                <span>Sair</span>
+              </button>
             </nav>
 
             <div className="cg-public-actions">
@@ -181,29 +242,6 @@ export default function PortalLayout({
                 >
                   <ShieldCheck size={14} />
                   <span>Painel de Gestor</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="cg-public-utility-btn"
-                onClick={togglePortalTheme}
-                title={`Alternar tema visual (Actual: ${portalTheme === 'claro' ? 'Claro' : 'Escuro'})`}
-              >
-                {portalTheme === 'claro' ? <Moon size={14} /> : <Sun size={14} />}
-                <span>{portalTheme === 'claro' ? 'Escuro' : 'Claro'}</span>
-              </button>
-
-              {currentUser && (
-                <button
-                  type="button"
-                  className="cg-public-utility-btn"
-                  onClick={() => (onLogout ? onLogout() : navigate('/'))}
-                  title="Terminar sessão"
-                  aria-label="Sair"
-                >
-                  <LogOut size={14} />
-                  <span>Sair</span>
                 </button>
               )}
 
@@ -231,6 +269,15 @@ export default function PortalLayout({
                   {item.label}
                 </button>
               ))}
+              <button
+                type="button"
+                className="cg-public-nav-link cg-public-nav-exit"
+                onClick={handleExitToMainMenu}
+                title="Voltar ao menu principal"
+              >
+                <LogOut size={14} />
+                <span>Sair</span>
+              </button>
             </nav>
           )}
         </header>

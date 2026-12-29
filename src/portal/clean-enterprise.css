@@ -1361,6 +1361,9 @@ div.cg-shell.portal-container {
 }
 
 .cg-public-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 16px;
   border: 0;
   border-radius: 9999px;
@@ -1383,6 +1386,20 @@ div.cg-shell.portal-container {
   background: #ffffff;
   color: #0f2042;
   font-weight: 600;
+}
+
+.cg-public-nav-exit {
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: 4px;
+  padding-left: 14px;
+  color: #fecaca;
+}
+
+.cg-public-nav-exit:hover {
+  background: rgba(195, 32, 38, 0.35);
+  color: #ffffff;
 }
 
 .cg-public-actions {
@@ -1450,6 +1467,15 @@ div.cg-shell.portal-container {
   width: 100%;
   border-radius: 8px;
   padding: 10px 14px;
+}
+
+.cg-public-mobile-drawer .cg-public-nav-exit {
+  border-left: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  margin-left: 0;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-radius: 0 0 8px 8px;
 }
 
 .cg-public-main {

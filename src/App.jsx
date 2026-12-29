@@ -1,10 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User, Loader2, CheckCircle2, AlertCircle, ShieldCheck } from 'lucide-react';
 import { translations } from './translations';
-import { RANDOM_COLOR_PALETTE } from './themePresets';
 import LanguageSelector from './components/LanguageSelector';
-import ThemeModeButton from './components/ThemeModeButton';
-import PaletteModal from './components/PaletteModal';
 import ForgotPasswordModal from './components/ForgotPasswordModal';
 import SolicitarAcessoModal from './components/SolicitarAcessoModal';
 import CandidateDashboardModal from './components/CandidateDashboardModal';
@@ -54,15 +51,22 @@ export default function App() {
   const [lang, setLang] = useState('pt');
   const t = translations[lang] || translations.pt;
 
-  // State: Theme mode ('default_red' | 'dark' | 'light')
-  const [themeMode, setThemeMode] = useState('default_red');
+  // State: Theme mode & color controlled exclusively by administrator
+  const [themeMode, setThemeMode] = useState(() => {
+    try {
+      const savedMode = localStorage.getItem('sernic_portal_theme');
+      if (savedMode === 'preto') return 'dark';
+    } catch {}
+    return 'default_red';
+  });
 
-  // State: Selected color for custom/preset background
-  const [activeColor, setActiveColor] = useState('#c32026'); // Default SERNIC Red
-
-  // State: Random colors active
-  const [isRandomActive, setIsRandomActive] = useState(false);
-  const randomIntervalRef = useRef(null);
+  const [activeColor, setActiveColor] = useState(() => {
+    try {
+      const adminColor = localStorage.getItem('sernic_portal_theme_color');
+      if (adminColor && /^#[0-9a-fA-F]{6}$/.test(adminColor)) return adminColor;
+    } catch {}
+    return '#c32026';
+  });
 
   // Synchronize dynamic background color to html and body
   useEffect(() => {
@@ -79,14 +83,12 @@ export default function App() {
       return;
     }
 
-    const bg = isRandomActive
-      ? activeColor
-      : (themeMode === 'dark' ? '#121824' : (themeMode === 'light' ? '#f8fafc' : activeColor));
+    const bg = themeMode === 'dark' ? '#121824' : (themeMode === 'light' ? '#f8fafc' : activeColor);
       
     document.documentElement.style.setProperty('--dynamic-bg', bg);
     document.documentElement.style.backgroundColor = bg;
     document.body.style.backgroundColor = bg;
-  }, [themeMode, activeColor, currentPath, isRandomActive]);
+  }, [themeMode, activeColor, currentPath]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -131,141 +133,77 @@ export default function App() {
     }, 4500);
   };
 
-  // Load saved local visitor preferences (and backend defaults if available)
+  // Load global theme/color defined by administrator (server + local sync event)
   useEffect(() => {
-    try {
-      const localRaw = localStorage.getItem('sernic_landing_prefs');
-      if (localRaw) {
-        const local = JSON.parse(localRaw);
-        if (local.theme) setThemeMode(local.theme);
-        if (local.customColor) setActiveColor(local.customColor);
-        if (local.language) setLang(local.language);
-        if (typeof local.randomColors === 'boolean') setIsRandomActive(local.randomColors);
-        return;
-      }
-    } catch {}
+    const syncLocalAdminTheme = () => {
+      try {
+        const savedMode = localStorage.getItem('sernic_portal_theme');
+        if (savedMode === 'preto') setThemeMode('dark');
+        else if (savedMode === 'claro') setThemeMode('default_red');
+
+        const adminColor = localStorage.getItem('sernic_portal_theme_color');
+        if (adminColor && /^#[0-9a-fA-F]{6}$/.test(adminColor)) {
+          setActiveColor(adminColor);
+        }
+
+        const localRaw = localStorage.getItem('sernic_landing_prefs');
+        if (localRaw) {
+          const local = JSON.parse(localRaw);
+          if (local.language === 'pt' || local.language === 'en') setLang(local.language);
+        }
+      } catch {}
+    };
 
     async function loadSettings() {
       try {
         const res = await fetch('/api/settings');
         const data = await res.json();
         if (data.success && data.config) {
-          if (data.config.theme) setThemeMode(data.config.theme);
-          if (data.config.customColor) setActiveColor(data.config.customColor);
-          if (data.config.language) setLang(data.config.language);
-          if (data.config.randomColors) setIsRandomActive(data.config.randomColors);
+          if (data.config.theme) {
+            setThemeMode(data.config.theme);
+            try {
+              localStorage.setItem('sernic_portal_theme', data.config.theme === 'dark' ? 'preto' : 'claro');
+            } catch {}
+          }
+          if (data.config.customColor && /^#[0-9a-fA-F]{6}$/.test(data.config.customColor)) {
+            setActiveColor(data.config.customColor);
+            try {
+              localStorage.setItem('sernic_portal_theme_color', data.config.customColor);
+            } catch {}
+          }
+          if (data.config.language === 'pt' || data.config.language === 'en') {
+            setLang(data.config.language);
+          }
         }
       } catch {
-        // Fallback to defaults
+        // Fallback to local admin settings
       }
     }
+
+    syncLocalAdminTheme();
     loadSettings();
+    window.addEventListener('sernic-theme-updated', syncLocalAdminTheme);
+    window.addEventListener('storage', syncLocalAdminTheme);
+    return () => {
+      window.removeEventListener('sernic-theme-updated', syncLocalAdminTheme);
+      window.removeEventListener('storage', syncLocalAdminTheme);
+    };
   }, []);
 
-  // Save visitor UI preferences locally without mutating global server config anonymously
-  const saveSettings = async (updates) => {
+  // Save visitor language preference locally without mutating global theme config
+  const saveLanguagePref = (newLang) => {
     try {
       const existing = JSON.parse(localStorage.getItem('sernic_landing_prefs') || '{}');
-      localStorage.setItem('sernic_landing_prefs', JSON.stringify({ ...existing, ...updates }));
+      localStorage.setItem('sernic_landing_prefs', JSON.stringify({ ...existing, language: newLang }));
     } catch {
       // Non-blocking
     }
   };
 
-  // Random colors effect: troca as cores a cada 7 segundos de forma aleatória
-  useEffect(() => {
-    if (isRandomActive) {
-      randomIntervalRef.current = setInterval(() => {
-        setActiveColor((prevColor) => {
-          let nextColor;
-          do {
-            const randomIndex = Math.floor(Math.random() * RANDOM_COLOR_PALETTE.length);
-            nextColor = RANDOM_COLOR_PALETTE[randomIndex];
-          } while (nextColor === prevColor && RANDOM_COLOR_PALETTE.length > 1);
-          return nextColor;
-        });
-      }, 7000); // Exatamente a cada 7 segundos conforme solicitado
-    } else {
-      if (randomIntervalRef.current) {
-        clearInterval(randomIntervalRef.current);
-        randomIntervalRef.current = null;
-      }
-    }
-
-    return () => {
-      if (randomIntervalRef.current) {
-        clearInterval(randomIntervalRef.current);
-      }
-    };
-  }, [isRandomActive]);
-
-  // Roll dice for instant random color
-  const handleRollDice = (notify = true) => {
-    setActiveColor((prevColor) => {
-      let nextColor;
-      do {
-        const randomIndex = Math.floor(Math.random() * RANDOM_COLOR_PALETTE.length);
-        nextColor = RANDOM_COLOR_PALETTE[randomIndex];
-      } while (nextColor === prevColor && RANDOM_COLOR_PALETTE.length > 1);
-      if (notify) {
-        showToast('info', `Cor sorteada: ${nextColor}`);
-      }
-      return nextColor;
-    });
-    if (themeMode === 'dark' || themeMode === 'light') {
-      setThemeMode('default_red');
-    }
-  };
-
-  // Handle color selection from palette or custom picker
-  const handleSelectColor = (hex) => {
-    setActiveColor(hex);
-    setIsRandomActive(false);
-    if (themeMode !== 'dark' && themeMode !== 'light') {
-      setThemeMode('default_red');
-    }
-    saveSettings({ customColor: hex, randomColors: false });
-  };
-
-  // Toggle random colors switch
-  const handleToggleRandom = (checked) => {
-    setIsRandomActive(checked);
-    if (checked) {
-      if (themeMode === 'dark' || themeMode === 'light') {
-        setThemeMode('default_red');
-      }
-      // Sorteia imediatamente uma cor no momento da ativação
-      setActiveColor((prevColor) => {
-        let nextColor;
-        do {
-          const randomIndex = Math.floor(Math.random() * RANDOM_COLOR_PALETTE.length);
-          nextColor = RANDOM_COLOR_PALETTE[randomIndex];
-        } while (nextColor === prevColor && RANDOM_COLOR_PALETTE.length > 1);
-        return nextColor;
-      });
-      showToast('info', 'Cores aleatórias ativadas (troca a cada 7 segundos)');
-    } else {
-      showToast('info', 'Cores aleatórias desativadas');
-    }
-    saveSettings({ randomColors: checked });
-  };
-
-  // Cycle theme mode: default_red -> dark -> light -> default_red
-  const handleToggleMode = () => {
-    let nextMode = 'default_red';
-    if (themeMode === 'default_red') nextMode = 'dark';
-    else if (themeMode === 'dark') nextMode = 'light';
-    else if (themeMode === 'light') nextMode = 'default_red';
-
-    setThemeMode(nextMode);
-    setIsRandomActive(false);
-    saveSettings({ theme: nextMode, randomColors: false });
-  };
-
   // Switch Language
   const handleSelectLang = (newLang) => {
     setLang(newLang);
-    saveSettings({ language: newLang });
+    saveLanguagePref(newLang);
   };
 
   // Action when clicking Candidate or Gestor
@@ -291,7 +229,6 @@ export default function App() {
 
   // Determine current theme wrapper class
   const getThemeClass = () => {
-    if (isRandomActive) return 'theme-default';
     if (themeMode === 'dark') return 'theme-dark';
     if (themeMode === 'light') return 'theme-light';
     return 'theme-default';
@@ -509,26 +446,12 @@ export default function App() {
     <div
       className={`theme-wrapper ${getThemeClass()}`}
       style={{
-        '--dynamic-bg': isRandomActive ? activeColor : (themeMode === 'dark' ? '#121824' : (themeMode === 'light' ? '#f8fafc' : activeColor)),
+        '--dynamic-bg': themeMode === 'dark' ? '#121824' : (themeMode === 'light' ? '#f8fafc' : activeColor),
       }}
     >
-      {/* TOP CONTROLS (PT/EN, THEME MODE, PALETTE) */}
+      {/* TOP CONTROLS (Apenas selector de idioma; cores controladas pelo administrador) */}
       <header className="top-action-bar">
-        {/* Language selector (PT / EN) */}
         <LanguageSelector currentLang={lang} onSelectLang={handleSelectLang} />
-
-        {/* Theme mode toggle (Default Red -> Dark -> Light) */}
-        <ThemeModeButton mode={themeMode} onToggleMode={handleToggleMode} t={t} />
-
-        {/* Color Palette Popover */}
-        <PaletteModal
-          currentColor={activeColor}
-          onSelectColor={handleSelectColor}
-          isRandomActive={isRandomActive}
-          onToggleRandom={handleToggleRandom}
-          onRollDice={handleRollDice}
-          t={t}
-        />
       </header>
 
       {/* CENTER CONTENT */}
