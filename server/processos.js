@@ -1,4 +1,4 @@
-import db from './db.js';
+import { dbAll, dbGet, dbRun } from './db-adapter.js';
 
 const MAX_PROCESSO_BYTES = 200 * 1024;
 const CODIGO_REGEX = /^[A-Z0-9-]{6,40}$/;
@@ -252,60 +252,62 @@ function linhaParaProcesso(row) {
     habilitacoes: { grau: row.nivel_academico },
     status: row.status,
     faseAtual: 1,
-    dataSubmissao: row.data_submissao ? `${String(row.data_submissao).replace(' ', 'T')}Z` : null,
+    dataSubmissao: row.data_submissao instanceof Date
+      ? row.data_submissao.toISOString()
+      : (row.data_submissao ? `${String(row.data_submissao).replace(' ', 'T')}Z` : null),
     origem: 'servidor'
   };
 }
 
-export function listarProcessos() {
-  return db.prepare('SELECT * FROM candidaturas ORDER BY data_submissao DESC').all().map(linhaParaProcesso);
+export async function listarProcessos() {
+  const rows = await dbAll('SELECT * FROM candidaturas ORDER BY data_submissao DESC');
+  return rows.map(linhaParaProcesso);
 }
 
-export function obterProcesso(codigo) {
-  const row = db.prepare('SELECT * FROM candidaturas WHERE codigo_candidatura = ?').get(codigo);
+export async function obterProcesso(codigo) {
+  const row = await dbGet('SELECT * FROM candidaturas WHERE codigo_candidatura = ?', [codigo]);
   return row ? linhaParaProcesso(row) : null;
 }
 
 /** Cria ou actualiza o processo; devolve { criado, estadoAnterior, estadoNovo }. */
-export function gravarProcesso(processo) {
+export async function gravarProcesso(processo) {
   const c = colunasDoProcesso(processo);
   const json = JSON.stringify({ ...processo, codigoCandidatura: c.codigo });
-  const existente = db.prepare('SELECT status FROM candidaturas WHERE codigo_candidatura = ?').get(c.codigo);
+  const existente = await dbGet('SELECT status FROM candidaturas WHERE codigo_candidatura = ?', [c.codigo]);
 
   if (existente) {
-    db.prepare(`
+    await dbRun(`
       UPDATE candidaturas
       SET nuit = ?, nome_completo = ?, email = ?, telefone = ?, carreira = ?, nivel_academico = ?,
           bi_numero = ?, status = ?, dados_json = ?, atualizado_em = CURRENT_TIMESTAMP
       WHERE codigo_candidatura = ?
-    `).run(c.nuit, c.nome, c.email, c.telefone, c.carreira, c.nivel, c.bi, c.status, json, c.codigo);
+    `, [c.nuit, c.nome, c.email, c.telefone, c.carreira, c.nivel, c.bi, c.status, json, c.codigo]);
     return { criado: false, estadoAnterior: existente.status, estadoNovo: c.status };
   }
 
-  db.prepare(`
+  await dbRun(`
     INSERT INTO candidaturas (codigo_candidatura, nuit, nome_completo, email, telefone, carreira,
       nivel_academico, bi_numero, status, dados_json, atualizado_em)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-  `).run(c.codigo, c.nuit, c.nome, c.email, c.telefone, c.carreira, c.nivel, c.bi, c.status, json);
+  `, [c.codigo, c.nuit, c.nome, c.email, c.telefone, c.carreira, c.nivel, c.bi, c.status, json]);
   return { criado: true, estadoAnterior: null, estadoNovo: c.status };
 }
 
-export function eliminarProcesso(codigo) {
-  const row = db.prepare('SELECT nome_completo, status FROM candidaturas WHERE codigo_candidatura = ?').get(codigo);
+export async function eliminarProcesso(codigo) {
+  const row = await dbGet('SELECT nome_completo, status FROM candidaturas WHERE codigo_candidatura = ?', [codigo]);
   if (!row) return null;
-  db.prepare('DELETE FROM candidaturas WHERE codigo_candidatura = ?').run(codigo);
+  await dbRun('DELETE FROM candidaturas WHERE codigo_candidatura = ?', [codigo]);
   return row;
 }
 
 /** Mantém o JSON coerente quando o estado é alterado pela coluna (painel de Controlo). */
-export function sincronizarEstadoNoJson(id, estado) {
-  const row = db.prepare('SELECT dados_json FROM candidaturas WHERE id = ?').get(id);
+export async function sincronizarEstadoNoJson(id, estado) {
+  const row = await dbGet('SELECT dados_json FROM candidaturas WHERE id = ?', [id]);
   if (!row?.dados_json) return;
   try {
     const p = JSON.parse(row.dados_json);
     p.status = estado;
-    db.prepare('UPDATE candidaturas SET dados_json = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?')
-      .run(JSON.stringify(p), id);
+    await dbRun('UPDATE candidaturas SET dados_json = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?', [JSON.stringify(p), id]);
   } catch {
     // ignora JSON inválido
   }

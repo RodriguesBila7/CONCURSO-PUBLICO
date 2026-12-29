@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
-import db from './db.js';
+import { dbAll, dbGet, dbRun, dbInsertReturningId, ensureDbReady, isPostgres } from './db-adapter.js';
 import {
   BCRYPT_ROUNDS,
   corsOptions,
@@ -28,7 +28,6 @@ import {
   resolveSession,
   purgeExpiredSessions,
   hmacDigest,
-  safeEqualHex,
   signChallengeToken,
   verifyChallengeToken,
   checkLoginLockout,
@@ -49,14 +48,13 @@ import {
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const GOOGLE_CLIENT_ID = process.env.VITE_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '';
 
 // Hash fictício para igualar o tempo de resposta quando o utilizador não existe
 const DUMMY_HASH = bcrypt.hashSync('sernic-timing-equaliser-2026', 12);
 
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', process.env.VERCEL ? 1 : 'loopback');
 app.use(securityHeaders);
 app.use(cors(corsOptions()));
 app.use('/api/gestor/processos/importar', express.json({ limit: '10mb' }));
@@ -67,6 +65,16 @@ app.use('/api', createRateLimiter({
   max: 300,
   message: 'Demasiados pedidos. Aguarde um momento e tente novamente.'
 }));
+
+app.use('/api', async (req, res, next) => {
+  try {
+    await ensureDbReady();
+    next();
+  } catch (err) {
+    console.error('Erro ao inicializar base de dados:', err);
+    return res.status(500).json({ success: false, message: 'Erro interno de ligação à base de dados.' });
+  }
+});
 
 // Protecção estrita contra força bruta em autenticação (activa em todos os ambientes)
 const loginLimiter = createRateLimiter({
@@ -83,32 +91,32 @@ const sensitiveLimiter = createRateLimiter({
 });
 
 // Log access helper
-function logAudit(nuit, acao, detalhes) {
+async function logAudit(nuit, acao, detalhes) {
   try {
-    const stmt = db.prepare('INSERT INTO logs_acesso (nuit, acao, detalhes) VALUES (?, ?, ?)');
-    stmt.run(nuit || 'ANONIMO', acao, detalhes || '');
+    await dbRun('INSERT INTO logs_acesso (nuit, acao, detalhes) VALUES (?, ?, ?)', [nuit || 'ANONIMO', acao, detalhes || '']);
   } catch (err) {
     console.error('Erro ao registar log de auditoria:', err);
   }
 }
 
 // Registo imutável com encadeamento HMAC-SHA256 no Livro de Auditoria do servidor
-function appendAuditoriaEvento({ operador, perfil = '', acao, candidato = '', estadoAnterior = '', novoEstado = '', motivo = '' }) {
+async function appendAuditoriaEvento({ operador, perfil = '', acao, candidato = '', estadoAnterior = '', novoEstado = '', motivo = '' }) {
   try {
     const now = new Date();
     const dataHora = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const totalRow = db.prepare('SELECT COUNT(*) as n FROM auditoria').get();
-    const seq = (totalRow?.n || 0) + 1;
+    const totalRow = await dbGet('SELECT COUNT(*) as n FROM auditoria');
+    const seq = Number(totalRow?.n || 0) + 1;
     const id = `AUD-SRV-${String(seq).padStart(4, '0')}`;
-    const ultimo = db.prepare('SELECT hash_integridade FROM auditoria ORDER BY criado_em DESC, rowid DESC LIMIT 1').get();
+    const orderClause = isPostgres() ? 'ORDER BY criado_em DESC, seq DESC' : 'ORDER BY criado_em DESC, rowid DESC';
+    const ultimo = await dbGet(`SELECT hash_integridade FROM auditoria ${orderClause} LIMIT 1`);
     const prevHash = ultimo?.hash_integridade || 'GENESIS';
     const payloadStr = `${prevHash}|${id}|${dataHora}|${operador}|${acao}|${candidato}|${estadoAnterior}|${novoEstado}|${motivo}`;
-    const hashIntegridade = hmacDigest(payloadStr);
+    const hashIntegridade = await hmacDigest(payloadStr);
 
-    db.prepare(`
+    await dbRun(`
       INSERT INTO auditoria (id, data_hora, operador, perfil, acao, candidato, estado_anterior, novo_estado, motivo, hash_integridade)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, dataHora, operador, perfil, acao, candidato, estadoAnterior, novoEstado, motivo, hashIntegridade);
+    `, [id, dataHora, operador, perfil, acao, candidato, estadoAnterior, novoEstado, motivo, hashIntegridade]);
     return id;
   } catch (err) {
     console.error('Erro ao gravar evento de auditoria:', err);
@@ -172,12 +180,13 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
     system: 'SERNIC - Plataforma de Candidaturas',
+    db: isPostgres() ? 'postgres' : 'sqlite',
     timestamp: new Date().toISOString()
   });
 });
 
 // ==================== AUTENTICAÇÃO TRADICIONAL ====================
-app.post('/api/auth/login', loginLimiter, (req, res) => {
+app.post('/api/auth/login', loginLimiter, async (req, res) => {
   const identifier = asTrimmedString(req.body?.identifier, 120);
   const rawPassword = typeof req.body?.password === 'string' ? req.body.password.slice(0, 128) : '';
 
@@ -189,7 +198,7 @@ app.post('/api/auth/login', loginLimiter, (req, res) => {
   }
 
   const lockKey = `${req.ip}|${identifier.toLowerCase()}`;
-  const lockStatus = checkLoginLockout(lockKey);
+  const lockStatus = await checkLoginLockout(lockKey);
   if (lockStatus.blocked) {
     res.setHeader('Retry-After', String(lockStatus.retryAfterSec));
     return res.status(429).json({
@@ -200,12 +209,12 @@ app.post('/api/auth/login', loginLimiter, (req, res) => {
 
   try {
     const lowerId = identifier.toLowerCase();
-    const user = db.prepare(`
+    const user = await dbGet(`
       SELECT id, nuit, name, email, role, bi, telefone, provincia, google_verified, password, created_at
       FROM users
       WHERE nuit = ? OR lower(email) = ?
       LIMIT 1
-    `).get(identifier, lowerId);
+    `, [identifier, lowerId]);
 
     const hasBcryptHash = Boolean(user?.password && user.password.startsWith('$2'));
     const passwordOk = hasBcryptHash
@@ -213,8 +222,8 @@ app.post('/api/auth/login', loginLimiter, (req, res) => {
       : (bcrypt.compareSync(rawPassword, DUMMY_HASH) && false);
 
     if (!user || !passwordOk) {
-      const failResult = recordLoginFailure(lockKey);
-      logAudit(identifier, 'LOGIN_FALHOU', user ? 'Senha incorrecta' : 'Utilizador não encontrado');
+      const failResult = await recordLoginFailure(lockKey);
+      await logAudit(identifier, 'LOGIN_FALHOU', user ? 'Senha incorrecta' : 'Utilizador não encontrado');
       return res.status(failResult.blocked ? 429 : 401).json({
         success: false,
         message: failResult.blocked
@@ -227,30 +236,30 @@ app.post('/api/auth/login', loginLimiter, (req, res) => {
     const modo = req.body?.expectedRole === 'gestor' ? 'gestor' : 'candidate';
     const eGestor = isGestorRole(user.role);
     if (modo === 'gestor' && !eGestor) {
-      recordLoginFailure(lockKey);
-      logAudit(user.nuit, 'LOGIN_FALHOU', 'Candidato tentou entrar na Área de Gestão');
+      await recordLoginFailure(lockKey);
+      await logAudit(user.nuit, 'LOGIN_FALHOU', 'Candidato tentou entrar na Área de Gestão');
       return res.status(403).json({
         success: false,
         message: 'Estas credenciais pertencem a um candidato. Utilize o Portal de Recrutamento.'
       });
     }
     if (modo === 'candidate' && eGestor) {
-      recordLoginFailure(lockKey);
-      logAudit(user.nuit, 'LOGIN_FALHOU', 'Gestor tentou entrar pelo Portal do Candidato');
+      await recordLoginFailure(lockKey);
+      await logAudit(user.nuit, 'LOGIN_FALHOU', 'Gestor tentou entrar pelo Portal do Candidato');
       return res.status(403).json({
         success: false,
         message: 'Contas de gestão devem entrar pela Área de Gestão e Júri.'
       });
     }
 
-    clearLoginFailures(lockKey);
+    await clearLoginFailures(lockKey);
 
-    const candidaturas = eGestor ? [] : db.prepare(`
+    const candidaturas = eGestor ? [] : await dbAll(`
       SELECT * FROM candidaturas WHERE nuit = ? ORDER BY data_submissao DESC
-    `).all(user.nuit);
+    `, [user.nuit]);
 
-    const token = createSession(user.id, req);
-    logAudit(user.nuit, eGestor ? 'LOGIN_GESTOR' : 'LOGIN_SUCESSO', `Acesso efectuado com perfil ${user.role}`);
+    const token = await createSession(user.id, req);
+    await logAudit(user.nuit, eGestor ? 'LOGIN_GESTOR' : 'LOGIN_SUCESSO', `Acesso efectuado com perfil ${user.role}`);
 
     const { password: _, ...userSafe } = user;
     return res.json({
@@ -270,7 +279,7 @@ app.post('/api/auth/login', loginLimiter, (req, res) => {
 });
 
 // Registo oficial de novo candidato com palavra-passe forte e bcrypt custo 12
-app.post('/api/auth/register', sensitiveLimiter, (req, res) => {
+app.post('/api/auth/register', sensitiveLimiter, async (req, res) => {
   const nome = asTrimmedString(req.body?.nome, 150);
   const bi = asTrimmedString(req.body?.bi, 20).toUpperCase();
   const nuit = asTrimmedString(req.body?.nuit, 15);
@@ -300,11 +309,11 @@ app.post('/api/auth/register', sensitiveLimiter, (req, res) => {
   }
 
   try {
-    const conflict = db.prepare(`
+    const conflict = await dbGet(`
       SELECT id, nuit, bi, email FROM users
       WHERE nuit = ? OR (bi IS NOT NULL AND upper(bi) = ?) OR lower(email) = ?
       LIMIT 1
-    `).get(nuit, bi, email);
+    `, [nuit, bi, email]);
 
     if (conflict) {
       return res.status(409).json({
@@ -314,18 +323,18 @@ app.post('/api/auth/register', sensitiveLimiter, (req, res) => {
     }
 
     const hash = bcrypt.hashSync(password, BCRYPT_ROUNDS);
-    const insert = db.prepare(`
+    const createdId = await dbInsertReturningId(`
       INSERT INTO users (nuit, name, password, email, role, bi, telefone, provincia, google_verified)
       VALUES (?, ?, ?, ?, 'candidate', ?, ?, ?, 0)
-    `).run(nuit, nome, hash, email, bi, telefone, provincia);
+    `, [nuit, nome, hash, email, bi, telefone, provincia]);
 
-    const createdUser = db.prepare(`
+    const createdUser = await dbGet(`
       SELECT id, nuit, name, email, role, bi, telefone, provincia, google_verified, created_at
       FROM users WHERE id = ?
-    `).get(insert.lastInsertRowid);
+    `, [createdId]);
 
-    const token = createSession(createdUser.id, req);
-    logAudit(nuit, 'REGISTO_CANDIDATO', `Nova conta de candidato criada (${email})`);
+    const token = await createSession(createdUser.id, req);
+    await logAudit(nuit, 'REGISTO_CANDIDATO', `Nova conta de candidato criada (${email})`);
 
     return res.status(201).json({
       success: true,
@@ -341,7 +350,7 @@ app.post('/api/auth/register', sensitiveLimiter, (req, res) => {
 });
 
 // Actualização segura de contactos do próprio utilizador autenticado
-app.put('/api/auth/perfil', requireAuth, sensitiveLimiter, (req, res) => {
+app.put('/api/auth/perfil', requireAuth, sensitiveLimiter, async (req, res) => {
   const { user } = req.session;
   const telefone = asTrimmedString(req.body?.telefone, 25);
   const email = asTrimmedString(req.body?.email, 120).toLowerCase();
@@ -356,26 +365,26 @@ app.put('/api/auth/perfil', requireAuth, sensitiveLimiter, (req, res) => {
 
   try {
     if (email && email !== (user.email || '').toLowerCase()) {
-      const existingEmail = db.prepare('SELECT id FROM users WHERE lower(email) = ? AND id != ?').get(email, user.id);
+      const existingEmail = await dbGet('SELECT id FROM users WHERE lower(email) = ? AND id != ?', [email, user.id]);
       if (existingEmail) {
         return res.status(409).json({ success: false, message: 'Este e-mail já está associado a outra conta.' });
       }
     }
 
-    db.prepare(`
+    await dbRun(`
       UPDATE users
       SET telefone = COALESCE(NULLIF(?, ''), telefone),
           email = COALESCE(NULLIF(?, ''), email),
           provincia = COALESCE(NULLIF(?, ''), provincia)
       WHERE id = ?
-    `).run(telefone, email, provincia, user.id);
+    `, [telefone, email, provincia, user.id]);
 
-    const updated = db.prepare(`
+    const updated = await dbGet(`
       SELECT id, nuit, name, email, role, bi, telefone, provincia, google_verified, created_at
       FROM users WHERE id = ?
-    `).get(user.id);
+    `, [user.id]);
 
-    logAudit(user.nuit, 'PERFIL_ACTUALIZADO', 'Contactos de conta actualizados pelo próprio utilizador');
+    await logAudit(user.nuit, 'PERFIL_ACTUALIZADO', 'Contactos de conta actualizados pelo próprio utilizador');
     return res.json({ success: true, message: 'Dados de contacto actualizados com sucesso!', user: updated });
   } catch (err) {
     console.error('Erro ao actualizar perfil:', err);
@@ -390,7 +399,7 @@ app.post('/api/auth/google/verify', loginLimiter, async (req, res) => {
 
   const googleUser = await verifyGoogleAccessToken(accessToken);
   if (!googleUser) {
-    logAudit('ANONIMO', 'LOGIN_GOOGLE_FALHOU', 'Token OAuth Google inválido, expirado ou não corresponde à aplicação');
+    await logAudit('ANONIMO', 'LOGIN_GOOGLE_FALHOU', 'Token OAuth Google inválido, expirado ou não corresponde à aplicação');
     return res.status(401).json({
       success: false,
       message: 'Não foi possível validar criptograficamente a sessão com os servidores da Google.'
@@ -398,13 +407,13 @@ app.post('/api/auth/google/verify', loginLimiter, async (req, res) => {
   }
 
   try {
-    const user = db.prepare(`
+    const user = await dbGet(`
       SELECT id, nuit, name, email, role, bi, telefone, provincia, google_verified
       FROM users WHERE lower(email) = ?
-    `).get(googleUser.email);
+    `, [googleUser.email]);
 
     if (user && isGestorRole(user.role)) {
-      logAudit(user.nuit, 'LOGIN_GOOGLE_BLOQUEADO', 'Tentativa de acesso a conta de gestão via Google');
+      await logAudit(user.nuit, 'LOGIN_GOOGLE_BLOQUEADO', 'Tentativa de acesso a conta de gestão via Google');
       return res.status(403).json({
         success: false,
         message: 'Contas de gestão institucional não podem autenticar via Google. Utilize o acesso com senha.'
@@ -418,9 +427,9 @@ app.post('/api/auth/google/verify', loginLimiter, async (req, res) => {
           message: 'Nenhuma conta de candidato encontrada com este e-mail Google.'
         });
       }
-      const candidaturas = db.prepare('SELECT * FROM candidaturas WHERE nuit = ? OR lower(email) = ? ORDER BY data_submissao DESC').all(user.nuit, googleUser.email);
-      const token = createSession(user.id, req);
-      logAudit(user.nuit, 'RECUPERACAO_GOOGLE', `Acesso recuperado com confirmação criptográfica Google (${googleUser.email})`);
+      const candidaturas = await dbAll('SELECT * FROM candidaturas WHERE nuit = ? OR lower(email) = ? ORDER BY data_submissao DESC', [user.nuit, googleUser.email]);
+      const token = await createSession(user.id, req);
+      await logAudit(user.nuit, 'RECUPERACAO_GOOGLE', `Acesso recuperado com confirmação criptográfica Google (${googleUser.email})`);
       return res.json({
         success: true,
         isComplete: true,
@@ -432,9 +441,9 @@ app.post('/api/auth/google/verify', loginLimiter, async (req, res) => {
     }
 
     if (user && user.role === 'candidate' && user.bi && user.nuit && user.telefone) {
-      const candidaturas = db.prepare('SELECT * FROM candidaturas WHERE nuit = ? OR lower(email) = ? ORDER BY data_submissao DESC').all(user.nuit, googleUser.email);
-      const token = createSession(user.id, req);
-      logAudit(user.nuit, 'LOGIN_GOOGLE', `Sessão iniciada com verificação Google (${googleUser.email})`);
+      const candidaturas = await dbAll('SELECT * FROM candidaturas WHERE nuit = ? OR lower(email) = ? ORDER BY data_submissao DESC', [user.nuit, googleUser.email]);
+      const token = await createSession(user.id, req);
+      await logAudit(user.nuit, 'LOGIN_GOOGLE', `Sessão iniciada com verificação Google (${googleUser.email})`);
       return res.json({
         success: true,
         isComplete: true,
@@ -445,7 +454,7 @@ app.post('/api/auth/google/verify', loginLimiter, async (req, res) => {
     }
 
     // Emite token HMAC-SHA256 de curta duração comprovando que a Google autenticou este e-mail
-    const googleAssertionToken = signChallengeToken({
+    const googleAssertionToken = await signChallengeToken({
       purpose: 'google_complete',
       email: googleUser.email,
       sub: googleUser.sub,
@@ -470,9 +479,9 @@ app.post('/api/auth/google/verify', loginLimiter, async (req, res) => {
 });
 
 // Concluir registo institucional de conta já autenticada criptograficamente pela Google
-app.post('/api/auth/google/complete-profile', sensitiveLimiter, (req, res) => {
+app.post('/api/auth/google/complete-profile', sensitiveLimiter, async (req, res) => {
   const assertionToken = typeof req.body?.googleAssertionToken === 'string' ? req.body.googleAssertionToken : '';
-  const assertion = verifyChallengeToken(assertionToken, 'google_complete');
+  const assertion = await verifyChallengeToken(assertionToken, 'google_complete');
   if (!assertion || !EMAIL_REGEX.test(assertion.email)) {
     return res.status(401).json({
       success: false,
@@ -501,40 +510,40 @@ app.post('/api/auth/google/complete-profile', sensitiveLimiter, (req, res) => {
   }
 
   try {
-    const existingNuit = db.prepare('SELECT id, email, role FROM users WHERE nuit = ?').get(nuit);
+    const existingNuit = await dbGet('SELECT id, email, role FROM users WHERE nuit = ?', [nuit]);
     if (existingNuit && (existingNuit.email?.toLowerCase() !== cleanEmail || isGestorRole(existingNuit.role))) {
       return res.status(409).json({ success: false, message: 'Este NUIT já se encontra registado num outro utilizador.' });
     }
 
-    const existingBi = db.prepare('SELECT id, email FROM users WHERE upper(bi) = ?').get(bi);
+    const existingBi = await dbGet('SELECT id, email FROM users WHERE upper(bi) = ?', [bi]);
     if (existingBi && existingBi.email?.toLowerCase() !== cleanEmail) {
       return res.status(409).json({ success: false, message: 'Este Bilhete de Identidade já se encontra registado noutra conta.' });
     }
 
-    let user = db.prepare('SELECT id, role FROM users WHERE lower(email) = ? OR nuit = ?').get(cleanEmail, nuit);
+    let user = await dbGet('SELECT id, role FROM users WHERE lower(email) = ? OR nuit = ?', [cleanEmail, nuit]);
     if (user && isGestorRole(user.role)) {
       return res.status(403).json({ success: false, message: 'Contas de gestão não podem ser vinculadas via Google.' });
     }
 
     if (user) {
-      db.prepare(`
+      await dbRun(`
         UPDATE users
         SET name = ?, nuit = ?, bi = ?, telefone = ?, provincia = ?, google_verified = 1, role = 'candidate'
         WHERE id = ?
-      `).run(name, nuit, bi, telefone, provincia, user.id);
+      `, [name, nuit, bi, telefone, provincia, user.id]);
     } else {
-      const insert = db.prepare(`
+      const insertedId = await dbInsertReturningId(`
         INSERT INTO users (nuit, name, password, email, role, bi, telefone, provincia, google_verified)
         VALUES (?, ?, 'google_oauth_verified', ?, 'candidate', ?, ?, ?, 1)
-      `).run(nuit, name, cleanEmail, bi, telefone, provincia);
-      user = { id: insert.lastInsertRowid };
+      `, [nuit, name, cleanEmail, bi, telefone, provincia]);
+      user = { id: insertedId };
     }
 
-    const fullUser = db.prepare('SELECT id, nuit, name, email, role, bi, telefone, provincia, google_verified FROM users WHERE id = ?').get(user.id);
-    const candidaturas = db.prepare('SELECT * FROM candidaturas WHERE nuit = ? OR lower(email) = ? ORDER BY data_submissao DESC').all(fullUser.nuit, fullUser.email);
-    const token = createSession(fullUser.id, req);
+    const fullUser = await dbGet('SELECT id, nuit, name, email, role, bi, telefone, provincia, google_verified FROM users WHERE id = ?', [user.id]);
+    const candidaturas = await dbAll('SELECT * FROM candidaturas WHERE nuit = ? OR lower(email) = ? ORDER BY data_submissao DESC', [fullUser.nuit, fullUser.email]);
+    const token = await createSession(fullUser.id, req);
 
-    logAudit(fullUser.nuit, 'REGISTO_GOOGLE_CONFIRMADO', `Conta de candidato homologada via OAuth Google (${cleanEmail})`);
+    await logAudit(fullUser.nuit, 'REGISTO_GOOGLE_CONFIRMADO', `Conta de candidato homologada via OAuth Google (${cleanEmail})`);
 
     return res.json({
       success: true,
@@ -576,23 +585,23 @@ app.get('/api/auth/sessao', requireAuth, (req, res) => {
   res.json({ success: true, user: req.session.user });
 });
 
-app.post('/api/auth/logout', (req, res) => {
-  const session = resolveSession(req);
+app.post('/api/auth/logout', async (req, res) => {
+  const session = await resolveSession(req);
   if (session) {
-    destroySession(session.token);
-    logAudit(session.user.nuit, 'LOGOUT', 'Sessão terminada pelo utilizador');
+    await destroySession(session.token);
+    await logAudit(session.user.nuit, 'LOGOUT', 'Sessão terminada pelo utilizador');
   }
   res.json({ success: true });
 });
 
-app.post('/api/auth/alterar-senha', requireAuth, loginLimiter, (req, res) => {
+app.post('/api/auth/alterar-senha', requireAuth, loginLimiter, async (req, res) => {
   const senhaActual = typeof req.body?.senhaActual === 'string' ? req.body.senhaActual : '';
   const novaSenha = typeof req.body?.novaSenha === 'string' ? req.body.novaSenha : '';
   const { user, token } = req.session;
 
-  const row = db.prepare('SELECT password FROM users WHERE id = ?').get(user.id);
+  const row = await dbGet('SELECT password FROM users WHERE id = ?', [user.id]);
   if (!row || !row.password?.startsWith('$2') || !bcrypt.compareSync(senhaActual, row.password)) {
-    logAudit(user.nuit, 'ALTERAR_SENHA_FALHOU', 'Senha actual incorrecta');
+    await logAudit(user.nuit, 'ALTERAR_SENHA_FALHOU', 'Senha actual incorrecta');
     return res.status(400).json({ success: false, message: 'A senha actual está incorrecta.' });
   }
   const erro = validatePasswordPolicy(novaSenha);
@@ -601,31 +610,34 @@ app.post('/api/auth/alterar-senha', requireAuth, loginLimiter, (req, res) => {
     return res.status(400).json({ success: false, message: 'A nova senha deve ser diferente da actual.' });
   }
 
-  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(bcrypt.hashSync(novaSenha, BCRYPT_ROUNDS), user.id);
-  destroyUserSessions(user.id, token);
-  logAudit(user.nuit, 'ALTERAR_SENHA', 'Senha alterada; outras sessões terminadas');
+  await dbRun('UPDATE users SET password = ? WHERE id = ?', [bcrypt.hashSync(novaSenha, BCRYPT_ROUNDS), user.id]);
+  await destroyUserSessions(user.id, token);
+  await logAudit(user.nuit, 'ALTERAR_SENHA', 'Senha alterada; outras sessões terminadas');
   res.json({ success: true, message: 'Senha alterada com sucesso. As outras sessões abertas foram terminadas.' });
 });
 
 // ==================== ÁREA DE GESTÃO (COM RBAC ESTRITO NO SERVIDOR) ====================
-app.get('/api/gestor/resumo', requireGestor, (req, res) => {
-  const total = db.prepare('SELECT COUNT(*) AS n FROM candidaturas').get().n;
-  const porEstado = db.prepare('SELECT status, COUNT(*) AS n FROM candidaturas GROUP BY status ORDER BY n DESC').all();
-  const porCarreira = db.prepare('SELECT carreira, COUNT(*) AS n FROM candidaturas GROUP BY carreira ORDER BY n DESC').all();
-  const falhasLogin24h = db.prepare(`
-    SELECT COUNT(*) AS n FROM logs_acesso
-    WHERE acao LIKE '%FALHOU%' AND data_hora >= datetime('now', '-1 day')
-  `).get().n;
+app.get('/api/gestor/resumo', requireGestor, async (req, res) => {
+  const totalRow = await dbGet('SELECT COUNT(*) AS n FROM candidaturas');
+  const total = Number(totalRow?.n || 0);
+  const porEstadoRaw = await dbAll('SELECT status, COUNT(*) AS n FROM candidaturas GROUP BY status ORDER BY n DESC');
+  const porCarreiraRaw = await dbAll('SELECT carreira, COUNT(*) AS n FROM candidaturas GROUP BY carreira ORDER BY n DESC');
+  const porEstado = porEstadoRaw.map(r => ({ ...r, n: Number(r.n || 0) }));
+  const porCarreira = porCarreiraRaw.map(r => ({ ...r, n: Number(r.n || 0) }));
+  const falhasRow = isPostgres()
+    ? await dbGet("SELECT COUNT(*) AS n FROM logs_acesso WHERE acao LIKE '%FALHOU%' AND data_hora >= ?::timestamp", [new Date(Date.now() - 86400000).toISOString()])
+    : await dbGet("SELECT COUNT(*) AS n FROM logs_acesso WHERE acao LIKE '%FALHOU%' AND data_hora >= datetime('now', '-1 day')");
+  const falhasLogin24h = Number(falhasRow?.n || 0);
   res.json({ success: true, resumo: { total, porEstado, porCarreira, falhasLogin24h } });
 });
 
-app.get('/api/gestor/candidaturas', requireGestor, (req, res) => {
+app.get('/api/gestor/candidaturas', requireGestor, async (req, res) => {
   const busca = asTrimmedString(req.query.busca, 80);
   const estado = asTrimmedString(req.query.estado, 80);
   const where = [];
   const params = [];
   if (busca) {
-    where.push('(nome_completo LIKE ? OR nuit LIKE ? OR codigo_candidatura LIKE ? OR bi_numero LIKE ? OR email LIKE ?)');
+    where.push('(lower(nome_completo) LIKE lower(?) OR lower(nuit) LIKE lower(?) OR lower(codigo_candidatura) LIKE lower(?) OR lower(bi_numero) LIKE lower(?) OR lower(email) LIKE lower(?))');
     const like = `%${busca}%`;
     params.push(like, like, like, like, like);
   }
@@ -633,11 +645,11 @@ app.get('/api/gestor/candidaturas', requireGestor, (req, res) => {
     where.push('status = ?');
     params.push(estado);
   }
-  const rows = db.prepare(`
+  const rows = await dbAll(`
     SELECT id, codigo_candidatura, nuit, nome_completo, email, telefone, carreira, nivel_academico, bi_numero, status, data_submissao
     FROM candidaturas ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY data_submissao DESC LIMIT 500
-  `).all(...params);
+  `, params);
   res.json({ success: true, candidaturas: rows });
 });
 
@@ -673,7 +685,7 @@ const ESTADOS_CANDIDATURA = [
   'Excluída'
 ];
 
-app.post('/api/gestor/candidaturas/:id/estado', requireGestor, (req, res) => {
+app.post('/api/gestor/candidaturas/:id/estado', requireGestor, async (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   const estado = asTrimmedString(req.body?.estado, 80);
   const motivo = asTrimmedString(req.body?.motivo, 500);
@@ -688,28 +700,28 @@ app.post('/api/gestor/candidaturas/:id/estado', requireGestor, (req, res) => {
     return res.status(400).json({ success: false, message: 'Indique o fundamento da exclusão/reprovação.' });
   }
 
-  const cand = db.prepare('SELECT codigo_candidatura, nome_completo, status FROM candidaturas WHERE id = ?').get(id);
+  const cand = await dbGet('SELECT codigo_candidatura, nome_completo, status FROM candidaturas WHERE id = ?', [id]);
   if (!cand) return res.status(404).json({ success: false, message: 'Candidatura não encontrada.' });
 
-  const processoAnterior = obterProcesso(cand.codigo_candidatura);
+  const processoAnterior = await obterProcesso(cand.codigo_candidatura);
   const verificacao = aplicarRegrasDeNegocio(
     { ...(processoAnterior || {}), status: estado },
     processoAnterior,
     req.session.user
   );
   if (verificacao.erro) {
-    logAudit(req.session.user.nuit, 'ALTERAR_ESTADO_BLOQUEADO', `${cand.codigo_candidatura}: ${verificacao.erro}`);
+    await logAudit(req.session.user.nuit, 'ALTERAR_ESTADO_BLOQUEADO', `${cand.codigo_candidatura}: ${verificacao.erro}`);
     return res.status(verificacao.statusHttp || 403).json({ success: false, message: verificacao.erro });
   }
 
-  db.prepare('UPDATE candidaturas SET status = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?').run(estado, id);
-  sincronizarEstadoNoJson(id, estado);
-  logAudit(
+  await dbRun('UPDATE candidaturas SET status = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?', [estado, id]);
+  await sincronizarEstadoNoJson(id, estado);
+  await logAudit(
     req.session.user.nuit,
     'ALTERAR_ESTADO_CANDIDATURA',
     `${cand.codigo_candidatura}: "${cand.status}" → "${estado}"${motivo ? ` (Fundamento: ${motivo})` : ''}`
   );
-  appendAuditoriaEvento({
+  await appendAuditoriaEvento({
     operador: req.session.user.name,
     perfil: req.session.user.role,
     acao: 'Alteração de Estado Oficial',
@@ -722,7 +734,7 @@ app.post('/api/gestor/candidaturas/:id/estado', requireGestor, (req, res) => {
 });
 
 // Verificação criptográfica no servidor para operações sensíveis (substitui senhas no código do cliente)
-app.post('/api/gestor/autorizar-operacao', requireGestor, sensitiveLimiter, (req, res) => {
+app.post('/api/gestor/autorizar-operacao', requireGestor, sensitiveLimiter, async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const scope = asTrimmedString(req.body?.scope, 40);
   const scopesPermitidos = ['eliminar_candidato', 'reset_geral', 'homologacao_final'];
@@ -738,21 +750,21 @@ app.post('/api/gestor/autorizar-operacao', requireGestor, sensitiveLimiter, (req
 
   // Para eliminação permanente requerida por outro gestor, valida contra a senha de um Super Administrador (Técnico)
   if (scope === 'eliminar_candidato' && user.role !== 'super_admin') {
-    const superAdmins = db.prepare("SELECT id, nuit, name, password FROM users WHERE role = 'super_admin'").all();
+    const superAdmins = await dbAll("SELECT id, nuit, name, password FROM users WHERE role = 'super_admin'");
     const autorizador = superAdmins.find(sa => sa.password?.startsWith('$2') && bcrypt.compareSync(password, sa.password));
     if (!autorizador) {
-      logAudit(user.nuit, 'AUTORIZACAO_ELIMINACAO_FALHOU', 'Senha de autorização do Técnico incorrecta');
+      await logAudit(user.nuit, 'AUTORIZACAO_ELIMINACAO_FALHOU', 'Senha de autorização do Técnico incorrecta');
       return res.status(403).json({
         success: false,
         message: 'Senha de autorização do Técnico (Super Administrador) incorrecta.'
       });
     }
-    const authorizationToken = signChallengeToken({
+    const authorizationToken = await signChallengeToken({
       purpose: scope,
       userId: user.id,
       authorizedBy: autorizador.nuit
     }, 5 * 60 * 1000);
-    logAudit(user.nuit, 'AUTORIZACAO_CONCEDIDA', `Eliminação autorizada por ${autorizador.nuit}`);
+    await logAudit(user.nuit, 'AUTORIZACAO_CONCEDIDA', `Eliminação autorizada por ${autorizador.nuit}`);
     return res.json({ success: true, authorizationToken });
   }
 
@@ -764,37 +776,37 @@ app.post('/api/gestor/autorizar-operacao', requireGestor, sensitiveLimiter, (req
     return res.status(403).json({ success: false, message: 'Sem permissão regulamentar para desbloquear a homologação final.' });
   }
 
-  const row = db.prepare('SELECT password FROM users WHERE id = ?').get(user.id);
+  const row = await dbGet('SELECT password FROM users WHERE id = ?', [user.id]);
   if (!row || !row.password?.startsWith('$2') || !bcrypt.compareSync(password, row.password)) {
-    logAudit(user.nuit, 'AUTORIZACAO_FALHOU', `Senha incorrecta para âmbito ${scope}`);
+    await logAudit(user.nuit, 'AUTORIZACAO_FALHOU', `Senha incorrecta para âmbito ${scope}`);
     return res.status(403).json({ success: false, message: 'Senha de autorização incorrecta.' });
   }
 
-  const authorizationToken = signChallengeToken({
+  const authorizationToken = await signChallengeToken({
     purpose: scope,
     userId: user.id
   }, 15 * 60 * 1000);
-  logAudit(user.nuit, 'AUTORIZACAO_CONCEDIDA', `Operação ${scope} autorizada por ${user.nuit}`);
+  await logAudit(user.nuit, 'AUTORIZACAO_CONCEDIDA', `Operação ${scope} autorizada por ${user.nuit}`);
   return res.json({ success: true, authorizationToken });
 });
 
 // Processos completos usados pelas abas Inscritos e Avaliação dos Candidatos
-app.get('/api/gestor/processos', requireGestor, (req, res) => {
-  res.json({ success: true, processos: listarProcessos() });
+app.get('/api/gestor/processos', requireGestor, async (req, res) => {
+  res.json({ success: true, processos: await listarProcessos() });
 });
 
-function registarAlteracaoProcesso(userSession, processo, resultado) {
+async function registarAlteracaoProcesso(userSession, processo, resultado) {
   const alvo = `${processo.codigoCandidatura} (${asTrimmedString(processo.nomeCompleto, 120)})`;
   if (resultado.criado) {
-    logAudit(userSession.nuit, 'PROCESSO_CRIADO', `${alvo} registado com estado "${resultado.estadoNovo}"`);
+    await logAudit(userSession.nuit, 'PROCESSO_CRIADO', `${alvo} registado com estado "${resultado.estadoNovo}"`);
   } else if (resultado.estadoAnterior !== resultado.estadoNovo) {
     const motivo = asTrimmedString(processo.deliberacaoJuri?.motivoExclusao || processo.deliberacaoJuri?.parecer, 300);
-    logAudit(
+    await logAudit(
       userSession.nuit,
       'ALTERAR_ESTADO_CANDIDATURA',
       `${alvo}: "${resultado.estadoAnterior}" → "${resultado.estadoNovo}"${motivo ? ` (Fundamento: ${motivo})` : ''}`
     );
-    appendAuditoriaEvento({
+    await appendAuditoriaEvento({
       operador: userSession.name,
       perfil: userSession.role,
       acao: 'Deliberação / Avaliação Oficial',
@@ -806,7 +818,7 @@ function registarAlteracaoProcesso(userSession, processo, resultado) {
   }
 }
 
-app.put('/api/gestor/processos/:codigo', requireGestor, (req, res) => {
+app.put('/api/gestor/processos/:codigo', requireGestor, async (req, res) => {
   const codigo = asTrimmedString(req.params.codigo, 40).toUpperCase();
   const processo = req.body?.processo;
   const erro = validarProcesso(processo);
@@ -815,16 +827,16 @@ app.put('/api/gestor/processos/:codigo', requireGestor, (req, res) => {
     return res.status(400).json({ success: false, message: 'O código do processo não corresponde ao endereço.' });
   }
 
-  const processoAnterior = obterProcesso(codigo);
+  const processoAnterior = await obterProcesso(codigo);
   const verificacao = aplicarRegrasDeNegocio(processo, processoAnterior, req.session.user);
   if (verificacao.erro) {
-    logAudit(req.session.user.nuit, 'PROCESSO_ALTERACAO_BLOQUEADA', `${codigo}: ${verificacao.erro}`);
+    await logAudit(req.session.user.nuit, 'PROCESSO_ALTERACAO_BLOQUEADA', `${codigo}: ${verificacao.erro}`);
     return res.status(verificacao.statusHttp || 403).json({ success: false, message: verificacao.erro });
   }
 
   try {
-    const resultado = gravarProcesso(verificacao.processo);
-    registarAlteracaoProcesso(req.session.user, verificacao.processo, resultado);
+    const resultado = await gravarProcesso(verificacao.processo);
+    await registarAlteracaoProcesso(req.session.user, verificacao.processo, resultado);
     res.json({ success: true, criado: resultado.criado, processo: verificacao.processo });
   } catch (err) {
     console.error('Erro ao gravar processo:', err);
@@ -832,13 +844,14 @@ app.put('/api/gestor/processos/:codigo', requireGestor, (req, res) => {
   }
 });
 
-app.post('/api/gestor/processos/importar', requireRoles('super_admin', 'admin_principal', 'admin_juri', 'admin', 'gestor'), (req, res) => {
+app.post('/api/gestor/processos/importar', requireRoles('super_admin', 'admin_principal', 'admin_juri', 'admin', 'gestor'), async (req, res) => {
   const lista = Array.isArray(req.body?.processos) ? req.body.processos.slice(0, 1000) : null;
   if (!lista) return res.status(400).json({ success: false, message: 'Lista de processos inválida.' });
 
   const invalidos = [];
   let importados = 0;
-  const importar = db.transaction(() => {
+
+  try {
     for (const p of lista) {
       const erro = validarProcesso(p);
       if (erro) {
@@ -846,16 +859,12 @@ app.post('/api/gestor/processos/importar', requireRoles('super_admin', 'admin_pr
         continue;
       }
       const codigo = asTrimmedString(p.codigoCandidatura, 40).toUpperCase();
-      if (obterProcesso(codigo)) continue;
-      gravarProcesso(p);
+      if (await obterProcesso(codigo)) continue;
+      await gravarProcesso(p);
       importados += 1;
     }
-  });
-
-  try {
-    importar();
     if (importados > 0) {
-      logAudit(req.session.user.nuit, 'PROCESSOS_IMPORTADOS', `${importados} processo(s) sincronizados para o servidor`);
+      await logAudit(req.session.user.nuit, 'PROCESSOS_IMPORTADOS', `${importados} processo(s) sincronizados para o servidor`);
     }
     res.json({ success: true, importados, invalidos });
   } catch (err) {
@@ -864,14 +873,14 @@ app.post('/api/gestor/processos/importar', requireRoles('super_admin', 'admin_pr
   }
 });
 
-function handleEliminarProcesso(req, res) {
+async function handleEliminarProcesso(req, res) {
   const codigo = asTrimmedString(req.params.codigo, 40).toUpperCase();
   const { user } = req.session;
 
   // Apenas Super Administrador directamente, ou gestor com autorização criptográfica de Super Administrador
   if (user.role !== 'super_admin') {
     const authToken = asTrimmedString(req.body?.authorizationToken || req.get('x-authorization-token') || '', 600);
-    const verifiedToken = authToken ? verifyChallengeToken(authToken, 'eliminar_candidato') : null;
+    const verifiedToken = authToken ? await verifyChallengeToken(authToken, 'eliminar_candidato') : null;
     const isTokenForUser = verifiedToken && verifiedToken.userId === user.id;
 
     let passwordValid = false;
@@ -880,13 +889,13 @@ function handleEliminarProcesso(req, res) {
         ? (req.body?.authPassword || req.get('x-tecnico-password'))
         : '';
       if (rawAuthPwd) {
-        const superAdmins = db.prepare("SELECT password FROM users WHERE role = 'super_admin'").all();
+        const superAdmins = await dbAll("SELECT password FROM users WHERE role = 'super_admin'");
         passwordValid = superAdmins.some(sa => sa.password?.startsWith('$2') && bcrypt.compareSync(rawAuthPwd, sa.password));
       }
     }
 
     if (!isTokenForUser && !passwordValid) {
-      logAudit(user.nuit, 'ELIMINACAO_NAO_AUTORIZADA', `Tentativa de eliminar ${codigo} sem autorização do Técnico`);
+      await logAudit(user.nuit, 'ELIMINACAO_NAO_AUTORIZADA', `Tentativa de eliminar ${codigo} sem autorização do Técnico`);
       return res.status(403).json({
         success: false,
         message: 'A eliminação permanente requer autorização criptográfica do Super Administrador (Técnico).'
@@ -894,10 +903,10 @@ function handleEliminarProcesso(req, res) {
     }
   }
 
-  const removido = eliminarProcesso(codigo);
+  const removido = await eliminarProcesso(codigo);
   if (!removido) return res.status(404).json({ success: false, message: 'Candidatura não encontrada.' });
-  logAudit(user.nuit, 'PROCESSO_ELIMINADO', `${codigo} (${removido.nome_completo}) eliminado; estado anterior "${removido.status}"`);
-  appendAuditoriaEvento({
+  await logAudit(user.nuit, 'PROCESSO_ELIMINADO', `${codigo} (${removido.nome_completo}) eliminado; estado anterior "${removido.status}"`);
+  await appendAuditoriaEvento({
     operador: user.name,
     perfil: user.role,
     acao: 'Eliminação Permanente de Perfil de Candidato',
@@ -913,44 +922,41 @@ app.delete('/api/gestor/processos/:codigo', requireGestor, handleEliminarProcess
 app.post('/api/gestor/processos/:codigo/eliminar', requireGestor, handleEliminarProcesso);
 
 // Reposição geral protegida por senha real na base de dados
-app.post('/api/gestor/processos/repor-todos', requireRoles('super_admin', 'admin_principal', 'admin', 'gestor'), sensitiveLimiter, (req, res) => {
+app.post('/api/gestor/processos/repor-todos', requireRoles('super_admin', 'admin_principal', 'admin', 'gestor'), sensitiveLimiter, async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const { user } = req.session;
-  const row = db.prepare('SELECT password FROM users WHERE id = ?').get(user.id);
+  const row = await dbGet('SELECT password FROM users WHERE id = ?', [user.id]);
 
   if (!row || !row.password?.startsWith('$2') || !bcrypt.compareSync(password, row.password)) {
-    logAudit(user.nuit, 'RESET_GERAL_FALHOU', 'Senha de autorização incorrecta');
+    await logAudit(user.nuit, 'RESET_GERAL_FALHOU', 'Senha de autorização incorrecta');
     return res.status(403).json({ success: false, message: 'Senha do gestor incorrecta. Operação cancelada por segurança.' });
   }
 
   try {
-    db.transaction(() => {
-      const rows = db.prepare('SELECT id, dados_json FROM candidaturas').all();
-      const upd = db.prepare("UPDATE candidaturas SET status = 'Em Análise Documental', dados_json = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?");
-      for (const r of rows) {
-        let nextJson = r.dados_json;
-        if (r.dados_json) {
-          try {
-            const p = JSON.parse(r.dados_json);
-            p.status = 'Em Análise Documental';
-            p.faseAtual = 1;
-            delete p.trancadoDefinitivo;
-            delete p.homologacaoFinalAdminJuri;
-            delete p.homologadoPrincipal;
-            delete p.publicadoAoCandidato;
-            delete p.parecerJuriPendente;
-            delete p.juriHomologadoEm;
-            delete p.admitidoPor;
-            p.deliberacaoJuri = { decisao: 'Em Análise Documental', dataDeliberacao: null, operador: null, notaFinal: null, motivoExclusao: null, parecer: 'Processo reposto para triagem inicial.' };
-            nextJson = JSON.stringify(p);
-          } catch {}
-        }
-        upd.run(nextJson, r.id);
+    const rows = await dbAll('SELECT id, dados_json FROM candidaturas');
+    for (const r of rows) {
+      let nextJson = r.dados_json;
+      if (r.dados_json) {
+        try {
+          const p = JSON.parse(r.dados_json);
+          p.status = 'Em Análise Documental';
+          p.faseAtual = 1;
+          delete p.trancadoDefinitivo;
+          delete p.homologacaoFinalAdminJuri;
+          delete p.homologadoPrincipal;
+          delete p.publicadoAoCandidato;
+          delete p.parecerJuriPendente;
+          delete p.juriHomologadoEm;
+          delete p.admitidoPor;
+          p.deliberacaoJuri = { decisao: 'Em Análise Documental', dataDeliberacao: null, operador: null, notaFinal: null, motivoExclusao: null, parecer: 'Processo reposto para triagem inicial.' };
+          nextJson = JSON.stringify(p);
+        } catch {}
       }
-    })();
+      await dbRun("UPDATE candidaturas SET status = 'Em Análise Documental', dados_json = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?", [nextJson, r.id]);
+    }
 
-    logAudit(user.nuit, 'RESET_GERAL_CONCLUIDO', `Todas as candidaturas repostas por ${user.nuit}`);
-    appendAuditoriaEvento({
+    await logAudit(user.nuit, 'RESET_GERAL_CONCLUIDO', `Todas as candidaturas repostas por ${user.nuit}`);
+    await appendAuditoriaEvento({
       operador: user.name,
       perfil: user.role,
       acao: 'Reposição Geral de Candidaturas',
@@ -967,18 +973,19 @@ app.post('/api/gestor/processos/repor-todos', requireRoles('super_admin', 'admin
 });
 
 // Livro de Auditoria imutável no servidor
-app.get('/api/gestor/auditoria', requireGestor, (req, res) => {
-  const rows = db.prepare(`
+app.get('/api/gestor/auditoria', requireGestor, async (req, res) => {
+  const orderClause = isPostgres() ? 'ORDER BY criado_em DESC, seq DESC' : 'ORDER BY criado_em DESC, rowid DESC';
+  const rows = await dbAll(`
     SELECT id, data_hora AS dataHora, operador, perfil, acao, candidato,
            estado_anterior AS estadoAnterior, novo_estado AS novoEstado, motivo, hash_integridade AS hashIntegridade
     FROM auditoria
-    ORDER BY criado_em DESC, rowid DESC
+    ${orderClause}
     LIMIT 500
-  `).all();
+  `);
   res.json({ success: true, auditoria: rows });
 });
 
-app.post('/api/gestor/auditoria', requireGestor, (req, res) => {
+app.post('/api/gestor/auditoria', requireGestor, async (req, res) => {
   const acao = asTrimmedString(req.body?.acao, 140);
   const candidato = asTrimmedString(req.body?.candidato, 180);
   const estadoAnterior = asTrimmedString(req.body?.estadoAnterior, 120);
@@ -990,7 +997,7 @@ app.post('/api/gestor/auditoria', requireGestor, (req, res) => {
   }
 
   // O operador gravado é sempre o utilizador autenticado da sessão (impede falsificação)
-  const id = appendAuditoriaEvento({
+  const id = await appendAuditoriaEvento({
     operador: req.session.user.name,
     perfil: req.session.user.role,
     acao,
@@ -1006,24 +1013,24 @@ app.get('/api/gestor/estados', requireGestor, (req, res) => {
   res.json({ success: true, estados: ESTADOS_CANDIDATURA });
 });
 
-app.get('/api/gestor/acessos', requireGestor, (req, res) => {
+app.get('/api/gestor/acessos', requireGestor, async (req, res) => {
   const filtro = asTrimmedString(req.query.filtro, 40);
   let where = '';
   if (filtro === 'falhas') where = "WHERE acao LIKE '%FALHOU%' OR acao LIKE '%BLOQUEADO%'";
   else if (filtro === 'gestao') {
     where = "WHERE acao IN ('LOGIN_GESTOR', 'ALTERAR_ESTADO_CANDIDATURA', 'ALTERAR_SENHA', 'LOGOUT', 'AUTORIZACAO_CONCEDIDA', 'RESET_GERAL_CONCLUIDO')";
   }
-  const logs = db.prepare(`
+  const logs = await dbAll(`
     SELECT id, nuit, acao, detalhes, data_hora FROM logs_acesso ${where}
     ORDER BY id DESC LIMIT 300
-  `).all();
+  `);
   res.json({ success: true, logs });
 });
 
 // ==================== CANDIDATURAS E CONSULTA ====================
-app.post('/api/candidaturas/solicitar', sensitiveLimiter, (req, res) => {
+app.post('/api/candidaturas/solicitar', sensitiveLimiter, async (req, res) => {
   const body = req.body || {};
-  const session = resolveSession(req);
+  const session = await resolveSession(req);
   const password = typeof body.password === 'string' ? body.password : '';
 
   // Se não cria conta nova com senha, exige sessão autenticada válida
@@ -1066,19 +1073,21 @@ app.post('/api/candidaturas/solicitar', sensitiveLimiter, (req, res) => {
 
   try {
     const codigoCliente = asTrimmedString(body.codigoCandidatura, 40);
-    const codigoCandidatura = /^SERNIC-2026-(REC-)?\d{5}$/.test(codigoCliente) &&
-      !db.prepare('SELECT 1 FROM candidaturas WHERE codigo_candidatura = ?').get(codigoCliente)
+    const existingCodigo = /^SERNIC-2026-(REC-)?\d{5}$/.test(codigoCliente)
+      ? await dbGet('SELECT 1 FROM candidaturas WHERE codigo_candidatura = ?', [codigoCliente])
+      : true;
+    const codigoCandidatura = !existingCodigo
       ? codigoCliente
       : `SERNIC-2026-${crypto.randomInt(10000, 100000)}`;
 
     // Regra estrita: cada candidato é único, sem repetições
-    const existingCandidatura = db.prepare(`
+    const existingCandidatura = await dbGet(`
       SELECT codigo_candidatura, bi_numero, nuit FROM candidaturas 
       WHERE nuit = ? OR (bi_numero IS NOT NULL AND bi_numero != '' AND upper(bi_numero) = ?)
-    `).get(nuit, bi || '');
+    `, [nuit, bi || '']);
 
     if (existingCandidatura) {
-      logAudit(nuit, 'TENTATIVA_DUPLICACAO', `Candidato tentou reinscrever-se. Já possui candidatura ${existingCandidatura.codigo_candidatura}`);
+      await logAudit(nuit, 'TENTATIVA_DUPLICACAO', `Candidato tentou reinscrever-se. Já possui candidatura ${existingCandidatura.codigo_candidatura}`);
       return res.status(409).json({
         success: false,
         message: `Já existe uma candidatura registada no sistema para este candidato (Protocolo: ${existingCandidatura.codigo_candidatura}). Cada candidato é único e não são permitidas duplicações de candidaturas.`
@@ -1087,18 +1096,18 @@ app.post('/api/candidaturas/solicitar', sensitiveLimiter, (req, res) => {
 
     let createdToken = null;
     if (password) {
-      const existingUser = db.prepare('SELECT id FROM users WHERE nuit = ? OR lower(email) = ? OR (bi IS NOT NULL AND upper(bi) = ?)').get(nuit, email, bi || '');
+      const existingUser = await dbGet('SELECT id FROM users WHERE nuit = ? OR lower(email) = ? OR (bi IS NOT NULL AND upper(bi) = ?)', [nuit, email, bi || '']);
       if (existingUser) {
         return res.status(409).json({
           success: false,
           message: 'Já existe uma conta registada com este NUIT, BI ou e-mail. Inicie sessão primeiro.'
         });
       }
-      const insertUser = db.prepare(`
+      const insertedUserId = await dbInsertReturningId(`
         INSERT INTO users (nuit, name, password, email, role, bi, telefone)
         VALUES (?, ?, ?, ?, 'candidate', ?, ?)
-      `).run(nuit, nomeCompleto, bcrypt.hashSync(password, BCRYPT_ROUNDS), email, bi || null, telefone);
-      createdToken = createSession(insertUser.lastInsertRowid, req);
+      `, [nuit, nomeCompleto, bcrypt.hashSync(password, BCRYPT_ROUNDS), email, bi || null, telefone]);
+      createdToken = await createSession(insertedUserId, req);
     }
 
     // Processo completo enviado pelo formulário (remove campos reservados ao júri)
@@ -1112,12 +1121,12 @@ app.post('/api/candidaturas/solicitar', sensitiveLimiter, (req, res) => {
       dadosJson = JSON.stringify(limpo);
     }
 
-    db.prepare(`
+    await dbRun(`
       INSERT INTO candidaturas (
         codigo_candidatura, nuit, nome_completo, email, telefone, carreira, nivel_academico, bi_numero, status,
         dados_json, atualizado_em
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-    `).run(
+    `, [
       codigoCandidatura,
       nuit,
       nomeCompleto,
@@ -1128,11 +1137,11 @@ app.post('/api/candidaturas/solicitar', sensitiveLimiter, (req, res) => {
       bi || '',
       ESTADO_INICIAL,
       dadosJson
-    );
+    ]);
 
     const actorNuit = session?.user?.nuit || nuit;
-    logAudit(actorNuit, 'NOVA_CANDIDATURA', `Candidatura ${codigoCandidatura} registada para ${carreira}`);
-    appendAuditoriaEvento({
+    await logAudit(actorNuit, 'NOVA_CANDIDATURA', `Candidatura ${codigoCandidatura} registada para ${carreira}`);
+    await appendAuditoriaEvento({
       operador: session?.user?.name || nomeCompleto,
       perfil: session?.user?.role || 'candidate',
       acao: 'Nova Inscrição no Concurso',
@@ -1164,7 +1173,7 @@ app.post('/api/candidaturas/solicitar', sensitiveLimiter, (req, res) => {
 });
 
 // Recuperar senha (sem fuga de códigos OTP na resposta HTTP e sem enumeração)
-app.post('/api/auth/recuperar-senha', sensitiveLimiter, (req, res) => {
+app.post('/api/auth/recuperar-senha', sensitiveLimiter, async (req, res) => {
   const identifier = asTrimmedString(req.body?.identifier, 120);
 
   if (!identifier) {
@@ -1175,23 +1184,24 @@ app.post('/api/auth/recuperar-senha', sensitiveLimiter, (req, res) => {
   }
 
   try {
-    const user = db.prepare(`
+    const user = await dbGet(`
       SELECT id, nuit, name, email FROM users WHERE nuit = ? OR lower(email) = lower(?)
-    `).get(identifier, identifier);
+    `, [identifier, identifier]);
 
     if (user) {
       const code = String(crypto.randomInt(100000, 1000000));
-      db.prepare(`
+      const codeHash = await hmacDigest(code);
+      await dbRun(`
         INSERT INTO otp_desafios (identificador, finalidade, codigo_hash, dados_json, tentativas, expira_em)
         VALUES (?, 'recuperar_senha', ?, NULL, 0, ?)
         ON CONFLICT(identificador) DO UPDATE SET
           codigo_hash = excluded.codigo_hash,
           tentativas = 0,
           expira_em = excluded.expira_em
-      `).run(user.nuit, hmacDigest(code), Date.now() + 15 * 60 * 1000);
-      logAudit(user.nuit, 'RECUPERACAO_SENHA', 'Desafio de recuperação gerado com expiração de 15 min');
+      `, [user.nuit, codeHash, Date.now() + 15 * 60 * 1000]);
+      await logAudit(user.nuit, 'RECUPERACAO_SENHA', 'Desafio de recuperação gerado com expiração de 15 min');
     } else {
-      logAudit(identifier, 'RECUPERACAO_SENHA_DESCONHECIDO', 'Pedido para identificador inexistente');
+      await logAudit(identifier, 'RECUPERACAO_SENHA_DESCONHECIDO', 'Pedido para identificador inexistente');
     }
 
     return res.json({
@@ -1208,9 +1218,9 @@ app.post('/api/auth/recuperar-senha', sensitiveLimiter, (req, res) => {
 });
 
 // Obter configurações de tema/idioma (leitura pública segura)
-app.get('/api/settings', (req, res) => {
+app.get('/api/settings', async (req, res) => {
   try {
-    const rows = db.prepare("SELECT chave, valor FROM configuracoes WHERE chave IN ('theme', 'customColor', 'language', 'randomColors')").all();
+    const rows = await dbAll("SELECT chave, valor FROM configuracoes WHERE chave IN ('theme', 'customColor', 'language', 'randomColors')");
     const config = {};
     rows.forEach(r => {
       try {
@@ -1226,7 +1236,7 @@ app.get('/api/settings', (req, res) => {
 });
 
 // Alterar configurações globais exige perfil de gestão autorizado
-app.post('/api/settings', requireRoles('super_admin', 'admin_principal', 'admin', 'gestor'), (req, res) => {
+app.post('/api/settings', requireRoles('super_admin', 'admin_principal', 'admin', 'gestor'), async (req, res) => {
   const { theme, customColor, language, randomColors } = req.body || {};
 
   if (
@@ -1239,18 +1249,18 @@ app.post('/api/settings', requireRoles('super_admin', 'admin_principal', 'admin'
   }
 
   try {
-    const stmt = db.prepare(`
+    const upsertSql = `
       INSERT INTO configuracoes (chave, valor, atualizado_em)
       VALUES (?, ?, CURRENT_TIMESTAMP)
       ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = CURRENT_TIMESTAMP
-    `);
+    `;
 
-    if (theme !== undefined) stmt.run('theme', JSON.stringify(theme));
-    if (customColor !== undefined) stmt.run('customColor', JSON.stringify(customColor));
-    if (language !== undefined) stmt.run('language', JSON.stringify(language));
-    if (randomColors !== undefined) stmt.run('randomColors', JSON.stringify(randomColors));
+    if (theme !== undefined) await dbRun(upsertSql, ['theme', JSON.stringify(theme)]);
+    if (customColor !== undefined) await dbRun(upsertSql, ['customColor', JSON.stringify(customColor)]);
+    if (language !== undefined) await dbRun(upsertSql, ['language', JSON.stringify(language)]);
+    if (randomColors !== undefined) await dbRun(upsertSql, ['randomColors', JSON.stringify(randomColors)]);
 
-    logAudit(req.session.user.nuit, 'SETTINGS_ACTUALIZADO', 'Definições globais actualizadas');
+    await logAudit(req.session.user.nuit, 'SETTINGS_ACTUALIZADO', 'Definições globais actualizadas');
     res.json({ success: true, message: 'Configurações guardadas com sucesso!' });
   } catch {
     res.status(500).json({ success: false, message: 'Erro ao guardar configurações.' });
@@ -1258,9 +1268,9 @@ app.post('/api/settings', requireRoles('super_admin', 'admin_principal', 'admin'
 });
 
 // Obter Vagas e Concursos Oficiais
-app.get('/api/vagas', (req, res) => {
+app.get('/api/vagas', async (req, res) => {
   try {
-    const rows = db.prepare('SELECT * FROM vagas ORDER BY data_abertura DESC').all();
+    const rows = await dbAll('SELECT * FROM vagas ORDER BY data_abertura DESC');
     const vagas = rows.map(r => ({
       id: r.id,
       codigoEdital: r.codigo_edital,
@@ -1282,9 +1292,9 @@ app.get('/api/vagas', (req, res) => {
 });
 
 // Obter Listas Públicas Publicadas
-app.get('/api/listas-publicadas', (req, res) => {
+app.get('/api/listas-publicadas', async (req, res) => {
   try {
-    const rows = db.prepare('SELECT * FROM listas_publicadas ORDER BY data_publicacao DESC').all();
+    const rows = await dbAll('SELECT * FROM listas_publicadas ORDER BY data_publicacao DESC');
     const listas = rows.map(r => ({
       id: r.id,
       edital: r.edital,
@@ -1305,10 +1315,10 @@ app.get('/api/listas-publicadas', (req, res) => {
 });
 
 // Consultar Candidatura com dupla verificação obrigatória (ou sessão autenticada) e mascaramento de dados pessoais
-app.get('/api/candidaturas/consulta', sensitiveLimiter, (req, res) => {
+app.get('/api/candidaturas/consulta', sensitiveLimiter, async (req, res) => {
   const codigo = asTrimmedString(req.query.codigo, 40).toUpperCase();
   const bi = asTrimmedString(req.query.bi, 13).toUpperCase();
-  const session = resolveSession(req);
+  const session = await resolveSession(req);
 
   try {
     // Caso 1: Utilizador autenticado (gestor ou o próprio candidato)
@@ -1318,20 +1328,20 @@ app.get('/api/candidaturas/consulta', sensitiveLimiter, (req, res) => {
           return res.status(400).json({ success: false, message: 'Informe o código da candidatura ou o número do BI.' });
         }
         const row = codigo && bi
-          ? db.prepare('SELECT * FROM candidaturas WHERE upper(codigo_candidatura) = ? AND upper(bi_numero) = ?').get(codigo, bi)
+          ? await dbGet('SELECT * FROM candidaturas WHERE upper(codigo_candidatura) = ? AND upper(bi_numero) = ?', [codigo, bi])
           : codigo
-            ? db.prepare('SELECT * FROM candidaturas WHERE upper(codigo_candidatura) = ?').get(codigo)
-            : db.prepare('SELECT * FROM candidaturas WHERE upper(bi_numero) = ?').get(bi);
+            ? await dbGet('SELECT * FROM candidaturas WHERE upper(codigo_candidatura) = ?', [codigo])
+            : await dbGet('SELECT * FROM candidaturas WHERE upper(bi_numero) = ?', [bi]);
         if (!row) return res.status(404).json({ success: false, message: 'Nenhuma candidatura encontrada com os dados fornecidos.' });
-        return res.json({ success: true, candidatura: obterProcesso(row.codigo_candidatura) });
+        return res.json({ success: true, candidatura: await obterProcesso(row.codigo_candidatura) });
       }
 
       // Candidato autenticado: apenas consulta os seus próprios processos ou mediante dupla verificação
       const ownRow = codigo
-        ? db.prepare('SELECT * FROM candidaturas WHERE upper(codigo_candidatura) = ? AND nuit = ?').get(codigo, session.user.nuit)
-        : db.prepare('SELECT * FROM candidaturas WHERE nuit = ? ORDER BY data_submissao DESC').get(session.user.nuit);
+        ? await dbGet('SELECT * FROM candidaturas WHERE upper(codigo_candidatura) = ? AND nuit = ?', [codigo, session.user.nuit])
+        : await dbGet('SELECT * FROM candidaturas WHERE nuit = ? ORDER BY data_submissao DESC', [session.user.nuit]);
       if (ownRow) {
-        return res.json({ success: true, candidatura: obterProcesso(ownRow.codigo_candidatura) });
+        return res.json({ success: true, candidatura: await obterProcesso(ownRow.codigo_candidatura) });
       }
     }
 
@@ -1343,16 +1353,16 @@ app.get('/api/candidaturas/consulta', sensitiveLimiter, (req, res) => {
       });
     }
 
-    const row = db.prepare(`
+    const row = await dbGet(`
       SELECT * FROM candidaturas
       WHERE upper(codigo_candidatura) = ? AND upper(bi_numero) = ?
-    `).get(codigo, bi);
+    `, [codigo, bi]);
 
     if (!row) {
       return res.status(404).json({ success: false, message: 'Nenhuma candidatura encontrada com o protocolo e BI fornecidos.' });
     }
 
-    const processo = obterProcesso(row.codigo_candidatura);
+    const processo = await obterProcesso(row.codigo_candidatura);
     return res.json({ success: true, candidatura: limparParaConsultaPublica(processo) });
   } catch (err) {
     console.error('Erro ao consultar candidatura:', err);
@@ -1375,16 +1385,18 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: 'Erro interno do servidor.' });
 });
 
-purgeExpiredSessions();
-setInterval(purgeExpiredSessions, 15 * 60 * 1000).unref();
+if (!process.env.VERCEL) {
+  purgeExpiredSessions().catch(() => {});
+  setInterval(() => purgeExpiredSessions().catch(() => {}), 15 * 60 * 1000).unref();
+}
 
-// Exportar app para testes de verificação; iniciar servidor HTTP quando executado directamente
+// Exportar app para Vercel Serverless / testes; iniciar servidor HTTP quando executado directamente
 const currentFilePath = path.resolve(fileURLToPath(import.meta.url));
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
 const isMainModule = Boolean(invokedPath && currentFilePath === invokedPath);
 if (isMainModule) {
   app.listen(PORT, () => {
-    console.log(`[SERNIC Backend] Servidor activo na porta ${PORT} com base de dados SQLite.`);
+    console.log(`[SERNIC Backend] Servidor activo na porta ${PORT} com base de dados ${isPostgres() ? 'PostgreSQL' : 'SQLite'}.`);
   });
 }
 

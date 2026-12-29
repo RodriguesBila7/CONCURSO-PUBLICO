@@ -36,7 +36,9 @@ const DEFAULT_ORIGINS = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',
-  'http://127.0.0.1:4173'
+  'http://127.0.0.1:4173',
+  'https://concurso-publico-eta.vercel.app',
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : [])
 ];
 
 export const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
@@ -53,7 +55,7 @@ export function corsOptions() {
       return callback(null, false);
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Tecnico-Password'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Tecnico-Password', 'X-Authorization-Token'],
     maxAge: 600
   };
 }
@@ -79,13 +81,15 @@ export function securityHeaders(req, res, next) {
 export function createRateLimiter({ windowMs, max, keyFn = req => req.ip, message }) {
   const hits = new Map();
 
-  const sweep = setInterval(() => {
-    const now = Date.now();
-    for (const [key, entry] of hits) {
-      if (entry.resetAt <= now) hits.delete(key);
-    }
-  }, windowMs);
-  sweep.unref();
+  if (!process.env.VERCEL) {
+    const sweep = setInterval(() => {
+      const now = Date.now();
+      for (const [key, entry] of hits) {
+        if (entry.resetAt <= now) hits.delete(key);
+      }
+    }, windowMs);
+    sweep.unref();
+  }
 
   return function rateLimit(req, res, next) {
     const key = keyFn(req);
