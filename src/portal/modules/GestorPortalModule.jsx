@@ -1873,7 +1873,7 @@ export default function GestorPortalModule({
         <title>SERNIC - Pauta Oficial dos Candidatos Inscritos</title>
         <style>
           @page { size: A4 landscape; margin: 10mm 12mm; }
-          body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 12px; color: #0f172a; background: #fff; font-size: 11px; }
+          body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 12px; color: #0f172a; background: #fff; font-size: 11px; }
           .header { text-align: center; border-bottom: 2px solid #c32026; padding-bottom: 8px; margin-bottom: 12px; }
           .header h1 { font-size: 13px; margin: 0 0 3px 0; text-transform: uppercase; letter-spacing: 0.05em; color: #0f172a; }
           .header h2 { font-size: 12px; margin: 0 0 3px 0; color: #c32026; font-weight: 800; }
@@ -1931,7 +1931,7 @@ export default function GestorPortalModule({
             ${filteredCandidatos.map((c, idx) => `
               <tr>
                 <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
-                <td style="font-family: monospace; font-weight: bold; color: #c32026;">${escapeHtml(c.codigoCandidatura || '-')}</td>
+                <td style="font-variant-numeric: tabular-nums; font-weight: bold; color: #c32026;">${escapeHtml(c.codigoCandidatura || '-')}</td>
                 <td style="font-weight: 600;">${escapeHtml(c.nomeCompleto || '-')}</td>
                 <td>${escapeHtml(c.biNumero || '-')}</td>
                 <td>${escapeHtml(c.nuit || '-')}</td>
@@ -4858,7 +4858,7 @@ export default function GestorPortalModule({
                 {paginatedAuditoria.length > 0 ? (
                   paginatedAuditoria.map(item => (
                     <tr key={item.id}>
-                      <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#c32026' }}>{item.id}</td>
+                      <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: '#c32026' }}>{item.id}</td>
                       <td>{item.dataHora}</td>
                       <td><strong>{item.operador}</strong></td>
                       <td><span className="auditoria-tag">{item.acao}</span></td>
@@ -5292,7 +5292,7 @@ export default function GestorPortalModule({
 
                             return (
                               <tr key={p.id}>
-                                <td style={{ fontFamily: 'monospace', fontWeight: 800, color: '#c32026', fontSize: '0.85rem' }}>
+                                <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 800, color: '#c32026', fontSize: '0.85rem' }}>
                                   {p.id}
                                 </td>
                                 <td>
@@ -5651,7 +5651,7 @@ export default function GestorPortalModule({
                     ) : (
                       filteredCursos.map((c) => (
                         <tr key={c.id}>
-                          <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#c32026' }}>
+                          <td style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: '#c32026' }}>
                             {c.id}
                           </td>
                           <td>
@@ -5954,7 +5954,7 @@ export default function GestorPortalModule({
                         onChange={(e) => handleApplyThemeColor(e.target.value)}
                         className="custom-color-input"
                       />
-                      <span style={{ fontWeight: 800, fontFamily: 'monospace', color: 'var(--portal-text-main)' }}>
+                      <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--portal-text-main)' }}>
                         {temaCorSelecionada}
                       </span>
                     </div>
@@ -7268,7 +7268,7 @@ export default function GestorPortalModule({
                       placeholder="#c32026"
                       value={paletaForm.cor}
                       onChange={(e) => setPaletaForm({ ...paletaForm, cor: e.target.value })}
-                      style={{ fontFamily: 'monospace', fontWeight: 700 }}
+                      style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}
                       required
                     />
                   </div>
@@ -7968,7 +7968,7 @@ export default function GestorPortalModule({
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.2rem' }}>
                     <span style={{ 
-                      fontFamily: 'monospace', 
+                      fontVariantNumeric: 'tabular-nums', 
                       fontWeight: 800, 
                       fontSize: '0.78rem', 
                       color: '#c32026', 

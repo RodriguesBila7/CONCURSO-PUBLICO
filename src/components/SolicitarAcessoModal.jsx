@@ -109,7 +109,7 @@ export default function SolicitarAcessoModal({ isOpen, onClose, t, onNotify }) {
             <div style={{ padding: '1.25rem', backgroundColor: 'rgba(0,0,0,0.04)', borderRadius: '12px', border: '1px dashed #cbd5e1', marginBottom: '1.5rem', textAlign: 'left' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                 <span style={{ fontSize: '0.85rem', color: 'var(--input-placeholder)' }}>Protocolo Oficial:</span>
-                <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#c32026', fontFamily: 'monospace' }}>
+                <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#c32026', fontVariantNumeric: 'tabular-nums' }}>
                   {successResult.codigoCandidatura}
                 </span>
               </div>

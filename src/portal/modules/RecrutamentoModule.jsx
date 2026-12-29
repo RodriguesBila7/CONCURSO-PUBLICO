@@ -478,7 +478,7 @@ export default function RecrutamentoModule({ navigate, onSelectVagaParaCandidatu
                       {isExpirado ? 'Prazo Expirado' : vaga.status}
                     </span>
                     <span className="cg-vaga-sep" aria-hidden="true" />
-                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11.5px' }}>
+                    <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: '12px', fontWeight: 500 }}>
                       {vaga.codigoEdital}
                     </span>
                     <span className="cg-vaga-sep" aria-hidden="true" />

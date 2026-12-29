@@ -92,7 +92,7 @@
   flex-direction: column;
   background-color: var(--portal-bg);
   color: var(--portal-text-main);
-  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-family);
   box-sizing: border-box;
   transition: background-color 0.3s ease, color 0.3s ease;
   position: relative;
@@ -835,7 +835,7 @@
 }
 
 .portal-sidebar-context-badge {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.07em;
@@ -849,7 +849,7 @@
 
 .portal-sidebar-context-title {
   margin: 0;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 1.02rem;
   font-weight: 800;
   color: var(--portal-text-main);
@@ -863,7 +863,7 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.09em;
@@ -899,7 +899,7 @@
   background: transparent;
   border: 1px solid transparent;
   color: var(--portal-text-sub, #475569);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.88rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -971,7 +971,7 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--portal-text-main);
@@ -1473,7 +1473,7 @@
   background: transparent;
   border: 1px solid transparent;
   color: var(--portal-text-muted);
-  font-family: inherit;
+  font-family: var(--font-family);
   font-size: 0.86rem;
   font-weight: 700;
   padding: 0.6rem 1.15rem;
@@ -1783,7 +1783,7 @@
   color: var(--portal-input-text);
   outline: none;
   transition: all 0.2s ease;
-  font-family: inherit;
+  font-family: var(--font-family);
   box-sizing: border-box;
 }
 
@@ -2226,7 +2226,7 @@
   border-radius: 9px;
   border: none;
   background: transparent;
-  font-family: inherit;
+  font-family: var(--font-family);
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--portal-text-muted);
@@ -2329,7 +2329,7 @@
   background-color: var(--portal-input-bg);
   border: 1px solid var(--portal-border);
   border-radius: 10px;
-  font-family: inherit;
+  font-family: var(--font-family);
   font-size: 0.92rem;
   color: var(--portal-text-main);
   transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
@@ -2372,7 +2372,7 @@
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 10px;
-  font-family: inherit;
+  font-family: var(--font-family);
   font-size: 0.92rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -2587,7 +2587,7 @@ textarea::placeholder,
   border: 1px solid transparent;
   background: transparent;
   color: var(--portal-text-muted);
-  font-family: inherit;
+  font-family: var(--font-family);
   font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
@@ -2754,7 +2754,7 @@ textarea::placeholder,
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   background: rgba(195, 32, 38, 0.08);
   color: #c32026;
   border: 1px solid rgba(195, 32, 38, 0.22);
@@ -2794,7 +2794,7 @@ textarea::placeholder,
 }
 
 .gestor-hero-titles h2 {
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-family);
   font-size: 1.75rem;
   font-weight: 800;
   color: var(--portal-text-main);
@@ -2824,7 +2824,7 @@ textarea::placeholder,
   gap: 0.5rem;
   padding: 0.65rem 1.2rem;
   border-radius: 10px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -3174,7 +3174,7 @@ textarea::placeholder,
 }
 
 .gestor-funnel-header-titles h3 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 1.3rem;
   font-weight: 800;
   color: var(--portal-text-main);
@@ -3230,7 +3230,7 @@ textarea::placeholder,
   border-radius: 9999px;
   background: var(--portal-btn-tab-bg);
   border: 1px solid var(--portal-border);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-family);
   font-size: 0.78rem;
   font-weight: 800;
   color: var(--portal-text-main);
@@ -3302,7 +3302,7 @@ textarea::placeholder,
 }
 
 .donut-center-num.large {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 3.4rem;
   font-weight: 900;
   color: var(--portal-text-main);
@@ -3347,7 +3347,7 @@ textarea::placeholder,
 }
 
 .donut-summary-row strong {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-family);
   color: var(--portal-text-main);
 }
 
@@ -3366,7 +3366,7 @@ textarea::placeholder,
 }
 
 .pipeline-col-title {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 1.05rem;
   font-weight: 800;
   color: var(--portal-text-main);
@@ -3412,7 +3412,7 @@ textarea::placeholder,
 }
 
 .stage-step-pill {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.68rem;
   font-weight: 800;
   color: #ffffff;
@@ -3423,14 +3423,14 @@ textarea::placeholder,
 }
 
 .stage-name {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--portal-text-main);
 }
 
 .stage-numbers {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-family);
   font-size: 0.82rem;
   color: var(--portal-text-muted);
 }
@@ -3519,7 +3519,7 @@ textarea::placeholder,
 .funnel-kpi-card.gold .kpi-icon { color: #d97706; }
 
 .funnel-kpi-value {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -3875,7 +3875,7 @@ textarea::placeholder,
 }
 
 .candidato-protocolo {
-  font-family: 'JetBrains Mono', monospace, monospace;
+  font-family: var(--font-family);
   font-size: 0.75rem;
   font-weight: 700;
   color: #c32026;
@@ -4174,7 +4174,7 @@ textarea::placeholder,
 }
 
 .deliberacao-candidato-item .item-protocolo {
-  font-family: monospace;
+  font-family: var(--font-family);
   font-weight: 600;
   font-size: 0.74rem;
   color: var(--portal-text-muted);
@@ -4492,7 +4492,7 @@ textarea::placeholder,
   font-size: 0.88rem;
   color: var(--portal-input-text);
   outline: none;
-  font-family: inherit;
+  font-family: var(--font-family);
   resize: vertical;
 }
 
@@ -5455,7 +5455,7 @@ textarea::placeholder,
   border: 1px solid var(--portal-border, #cbd5e1);
   background-color: #ffffff;
   color: var(--portal-text-main, #0f172a);
-  font-family: inherit;
+  font-family: var(--font-family);
   font-size: 0.88rem;
   outline: none;
   box-sizing: border-box;
@@ -5950,7 +5950,7 @@ textarea::placeholder,
   padding: 2.5rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
   position: relative;
-  font-family: 'Times New Roman', Times, serif;
+  font-family: var(--font-family);
 }
 
 .doc-sheet-header,
@@ -6345,7 +6345,7 @@ textarea::placeholder,
   padding: 0.65rem 0.95rem;
   border-radius: 9px;
   font-size: 0.88rem;
-  font-family: inherit;
+  font-family: var(--font-family);
   outline: none;
   box-sizing: border-box;
 }
@@ -6377,7 +6377,7 @@ textarea::placeholder,
 
 .definicoes-table th {
   padding: 0.95rem 1.1rem;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.74rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -6401,7 +6401,7 @@ textarea::placeholder,
   display: inline-block;
   padding: 0.25rem 0.65rem;
   border-radius: 9999px;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -6789,7 +6789,7 @@ textarea::placeholder,
   background: transparent;
   border: 1px solid transparent;
   color: var(--portal-text-sub, #64748b);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.84rem;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -6849,7 +6849,7 @@ textarea::placeholder,
 
 .portal-sidebar-sub-badge {
   margin-left: auto;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-family);
   font-size: 0.68rem;
   font-weight: 800;
   padding: 0.14rem 0.55rem;
@@ -6947,7 +6947,7 @@ textarea::placeholder,
 }
 
 .theme-category-tag {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -6965,7 +6965,7 @@ textarea::placeholder,
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -6995,7 +6995,7 @@ textarea::placeholder,
   gap: 0.4rem;
   padding: 0.5rem 0.95rem;
   border-radius: 9px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -7061,7 +7061,7 @@ textarea::placeholder,
 }
 
 .definicoes-section-indicator h4 {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 1.1rem;
   font-weight: 800;
   letter-spacing: -0.015em;
@@ -7356,7 +7356,7 @@ textarea::placeholder,
 }
 
 .biometric-score-badge .score-num {
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-family);
   font-size: 1.4rem;
   font-weight: 900;
   line-height: 1;
@@ -7727,7 +7727,7 @@ textarea::placeholder,
   color: #3c4043;
   border: 1px solid #dadce0;
   border-radius: 10px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-family);
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
@@ -7894,7 +7894,7 @@ body.portal-theme-preto .google-code-notice {
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
   overflow: hidden;
   animation: slideUpModal 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-family);
   color: #202124;
 }
 
@@ -7991,7 +7991,7 @@ body.portal-theme-preto .google-code-notice {
   cursor: pointer;
   text-align: left;
   transition: all 0.18s ease;
-  font-family: inherit;
+  font-family: var(--font-family);
 }
 
 .google-account-btn:hover {
@@ -8785,7 +8785,7 @@ body.portal-theme-preto .google-code-notice {
   padding: 24mm 26mm 20mm 26mm;
   box-sizing: border-box;
   box-shadow: 0 10px 35px rgba(0, 0, 0, 0.14);
-  font-family: "Times New Roman", Times, Georgia, serif !important;
+  font-family: var(--font-family);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -8810,7 +8810,7 @@ body.portal-theme-preto .google-code-notice {
 }
 
 .doc-header-institutional h1 {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
   font-size: 1.05rem !important;
   font-weight: 700 !important;
   color: #000000 !important;
@@ -8821,7 +8821,7 @@ body.portal-theme-preto .google-code-notice {
 }
 
 .doc-header-institutional h2 {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
   font-size: 0.95rem !important;
   font-weight: 700 !important;
   color: #000000 !important;
@@ -8831,7 +8831,7 @@ body.portal-theme-preto .google-code-notice {
 }
 
 .doc-header-institutional h3 {
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
   font-size: 0.95rem !important;
   font-weight: 700 !important;
   color: #000000 !important;
@@ -8846,7 +8846,7 @@ body.portal-theme-preto .google-code-notice {
   align-items: flex-start;
   margin-top: 1rem;
   margin-bottom: 1.8rem;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
 }
 
 .doc-recipient-left {
@@ -8882,7 +8882,7 @@ body.portal-theme-preto .google-code-notice {
   color: #000000 !important;
   margin: 1.8rem 0 1.3rem 0 !important;
   text-transform: uppercase !important;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
 }
 
 .doc-body-paragraph {
@@ -8891,7 +8891,7 @@ body.portal-theme-preto .google-code-notice {
   text-align: justify !important;
   margin: 0 0 1.6rem 0 !important;
   color: #000000 !important;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
 }
 
 .doc-fields-section {
@@ -8899,7 +8899,7 @@ body.portal-theme-preto .google-code-notice {
   flex-direction: column;
   gap: 0.9rem;
   margin: 1.6rem 0 2rem 0;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
   font-size: 0.96rem !important;
 }
 
@@ -8936,14 +8936,14 @@ body.portal-theme-preto .google-code-notice {
   text-align: justify !important;
   margin: 1.2rem 0 !important;
   color: #1e293b !important;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
 }
 
 .doc-closing-paragraph {
   font-size: 0.96rem !important;
   margin: 1.6rem 0 2rem 0 !important;
   color: #000000 !important;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
 }
 
 .doc-signature-block {
@@ -8952,7 +8952,7 @@ body.portal-theme-preto .google-code-notice {
   align-items: flex-end;
   margin-top: 2rem;
   margin-bottom: 2.5rem;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
 }
 
 .doc-location-date {
@@ -9060,7 +9060,7 @@ body.portal-theme-preto .google-code-notice {
   font-size: 0.8rem !important;
   color: #000000 !important;
   margin: 0 !important;
-  font-family: "Times New Roman", Times, serif !important;
+  font-family: var(--font-family);
   letter-spacing: 0.02em;
 }
 
@@ -9466,7 +9466,7 @@ body.portal-theme-preto .google-code-notice {
   background: var(--portal-input-bg, #ffffff);
   color: var(--portal-input-text, #0f172a);
   font-size: 0.92rem;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-family);
   letter-spacing: 0.03em;
   outline: none;
   transition: all 0.2s ease;
@@ -10081,7 +10081,7 @@ body.portal-theme-preto .google-code-notice {
 }
 
 .carreira-code-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-family);
   font-size: 0.76rem;
   font-weight: 800;
   color: #c32026;
@@ -11580,7 +11580,7 @@ html.portal-modo-simplificado * {
 .gestor-servidor-table tr:last-child td { border-bottom: none; }
 
 .gestor-servidor-table .mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-family);
   font-size: 0.78rem;
 }
 

@@ -67,7 +67,7 @@ export default function ForgotPasswordModal({ isOpen, onClose, t, onNotify }) {
               {result.message}
             </p>
             {result.codigoVerificacaoDemo && (
-              <div style={{ padding: '0.85rem', background: 'rgba(0,0,0,0.05)', borderRadius: '8px', marginBottom: '1.5rem', fontFamily: 'monospace', fontSize: '1.1rem', fontWeight: 800, letterSpacing: '0.08em', color: '#c32026' }}>
+              <div style={{ padding: '0.85rem', background: 'rgba(0,0,0,0.05)', borderRadius: '8px', marginBottom: '1.5rem', fontVariantNumeric: 'tabular-nums', fontSize: '1.1rem', fontWeight: 800, letterSpacing: '0.08em', color: '#c32026' }}>
                 Código de Teste: {result.codigoVerificacaoDemo}
               </div>
             )}

@@ -80,7 +80,7 @@ export default function CandidateDashboardModal({ user, candidaturas, onLogout, 
                   <tbody>
                     {candidaturas.map((c, i) => (
                       <tr key={c.id || i} style={{ borderBottom: '1px solid var(--input-border)' }}>
-                        <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontWeight: 700, color: '#c32026' }}>
+                        <td style={{ padding: '0.75rem 1rem', fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: '#c32026' }}>
                           {c.codigo_candidatura}
                         </td>
                         <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{c.nome_completo || c.nuit}</td>
@@ -116,7 +116,7 @@ export default function CandidateDashboardModal({ user, candidaturas, onLogout, 
                 {currentCandidatura.carreira}
               </h4>
               <p style={{ fontSize: '0.88rem', color: 'var(--input-placeholder)' }}>
-                {t.protocol_number}: <strong style={{ color: '#c32026', fontFamily: 'monospace' }}>{currentCandidatura.codigo_candidatura}</strong>
+                {t.protocol_number}: <strong style={{ color: '#c32026', fontVariantNumeric: 'tabular-nums' }}>{currentCandidatura.codigo_candidatura}</strong>
               </p>
             </div>
 
