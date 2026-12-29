@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { User, LogOut, CheckCircle2, FileText, Calendar, Award, ShieldAlert, Sparkles, Users, Briefcase } from 'lucide-react';
+import { LogOut, CheckCircle2, FileText, Award, Users } from 'lucide-react';
 
 export default function CandidateDashboardModal({ user, candidaturas, onLogout, t }) {
   if (!user) return null;
@@ -56,7 +56,7 @@ export default function CandidateDashboardModal({ user, candidaturas, onLogout, 
                   <CheckCircle2 size={18} /> Estado do Sistema
                 </span>
                 <strong style={{ fontSize: '1.1rem', fontWeight: 800, color: '#166534' }}>
-                  Base SQLite Activa
+                  Base de Dados Activa
                 </strong>
               </div>
             </div>
@@ -142,7 +142,7 @@ export default function CandidateDashboardModal({ user, candidaturas, onLogout, 
             <div style={{ padding: '1rem', backgroundColor: 'rgba(34, 197, 94, 0.08)', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <CheckCircle2 size={22} color="#16a34a" />
               <span style={{ fontSize: '0.88rem', color: '#166534', fontWeight: 600 }}>
-                A sua candidatura foi gravada na base de dados SQLite oficial do SERNIC. Aguarde a convocatória para as provas teóricas.
+                A sua candidatura foi gravada na base de dados oficial do SERNIC. Aguarde a convocatória para as provas teóricas.
               </span>
             </div>
           </div>

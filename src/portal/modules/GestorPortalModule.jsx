@@ -148,7 +148,7 @@ export default function GestorPortalModule({
   const [internalGestorTab, setInternalGestorTab] = useState(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
       const h = window.location.hash.replace('#', '');
-      if (['dashboard', 'inscritos', 'deliberacao', 'pautas', 'vagas', 'auditoria', 'definicoes'].includes(h)) {
+      if (['dashboard', 'inscritos', 'deliberacao', 'pautas', 'vagas', 'auditoria', 'servidor', 'definicoes'].includes(h)) {
         return h;
       }
     }
@@ -1210,7 +1210,7 @@ export default function GestorPortalModule({
   const filteredCandidatos = useMemo(() => {
     const uniqueCandidatos = deduplicateCandidaturas(candidatos);
     return uniqueCandidatos.filter(c => {
-      // 1. Busca abrangente e inteligente por qualquer dado do candidato
+      // 1. Pesquisa abrangente por qualquer dado do candidato
       const search = buscaInscrito.trim().toLowerCase();
       if (search) {
         const codMatch = (c.codigoCandidatura || '').toLowerCase().includes(search);
@@ -1222,7 +1222,8 @@ export default function GestorPortalModule({
         const carreiraMatch = (c.carreira || '').toLowerCase().includes(search);
         const provMatch = (c.provincia || '').toLowerCase().includes(search);
         const emailMatch = (c.email || '').toLowerCase().includes(search);
-        if (!codMatch && !nomeMatch && !biMatch && !nuitMatch && !seqMatch && !vagaMatch && !carreiraMatch && !provMatch && !emailMatch) {
+        const statusMatch = (c.status || '').toLowerCase().includes(search);
+        if (!codMatch && !nomeMatch && !biMatch && !nuitMatch && !seqMatch && !vagaMatch && !carreiraMatch && !provMatch && !emailMatch && !statusMatch) {
           return false;
         }
       }
@@ -2769,15 +2770,13 @@ export default function GestorPortalModule({
           ======================================================== */}
       {gestorTab === 'dashboard' && (
         <div className="gestor-tab-content fadeIn">
-          <div className="cg-page-header">
+          <div className="cg-pub-intro">
             <div>
-              <h1 className="cg-page-title">Painel Geral</h1>
-              <p className="cg-page-subtitle">
-                Gestão e triagem do Concurso Público 2026
-              </p>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Painel Geral</h1>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="cg-pub-actions">
               <span className={`gestor-sync-pill ${estadoServidor.estado}`} role="status" title={estadoServidor.detalhe || ''}>
                 {ROTULO_SYNC[estadoServidor.estado] || 'Servidor'}
               </span>
@@ -2793,132 +2792,62 @@ export default function GestorPortalModule({
               </button>
             </div>
           </div>
-          {/* CARDS DE KPIS */}
-          <div className="gestor-kpi-grid">
-            <div 
-              className="gestor-kpi-card"
-              onClick={() => {
-                setFiltroStatus('todos');
-                setGestorTab('inscritos');
-              }}
-              style={{ cursor: 'pointer' }}
-              title="Clique para abrir e gerir a lista completa de inscritos"
-            >
-              <div className="gestor-kpi-header">
-                <span className="gestor-kpi-label">Inscritos no Concurso</span>
-                <span className="gestor-kpi-icon-wrap primary"><Users size={20} /></span>
-              </div>
-              <div className="gestor-kpi-value">{stats.total}</div>
-              <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Total global</span>
-              </div>
-            </div>
 
-            <div 
-              className="gestor-kpi-card"
-              onClick={() => {
-                setFiltroStatus('Em Análise Documental');
-                setGestorTab('inscritos');
-              }}
-              style={{ cursor: 'pointer' }}
-              title="Clique para filtrar inscritos em análise documental"
+          <div className="cg-kpi-strip">
+            <button
+              type="button"
+              className="cg-kpi-tile"
+              onClick={() => { setFiltroStatus('todos'); setGestorTab('inscritos'); }}
             >
-              <div className="gestor-kpi-header">
-                <span className="gestor-kpi-label">1ª Fase: Em Análise</span>
-                <span className="gestor-kpi-icon-wrap warning"><Clock size={20} /></span>
-              </div>
-              <div className="gestor-kpi-value text-warning">{stats.analise}</div>
-              <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Validação documental</span>
-              </div>
-            </div>
-
-            <div 
-              className="gestor-kpi-card"
-              onClick={() => {
-                setFiltroStatus('Entrevista Profissional');
-                setGestorTab('inscritos');
-              }}
-              style={{ cursor: 'pointer' }}
-              title="Clique para filtrar convocados para entrevista"
+              <span className="cg-kpi-tile-label">Inscritos</span>
+              <span className="cg-kpi-tile-value">{stats.total}</span>
+            </button>
+            <button
+              type="button"
+              className="cg-kpi-tile"
+              onClick={() => { setFiltroStatus('Em Análise Documental'); setGestorTab('inscritos'); }}
             >
-              <div className="gestor-kpi-header">
-                <span className="gestor-kpi-label">2ª Fase: Entrevista</span>
-                <span className="gestor-kpi-icon-wrap info"><Calendar size={20} /></span>
-              </div>
-              <div className="gestor-kpi-value text-info">{stats.entrevista}</div>
-              <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Aprovados na 1.ª fase</span>
-              </div>
-            </div>
-
-            <div 
-              className="gestor-kpi-card"
-              onClick={() => {
-                setFiltroStatus('Admitido');
-                setGestorTab('inscritos');
-              }}
-              style={{ cursor: 'pointer' }}
-              title="Clique para filtrar candidatos admitidos"
+              <span className="cg-kpi-tile-label">Em Análise</span>
+              <span className="cg-kpi-tile-value is-warning">{stats.analise}</span>
+            </button>
+            <button
+              type="button"
+              className="cg-kpi-tile"
+              onClick={() => { setFiltroStatus('Entrevista Profissional'); setGestorTab('inscritos'); }}
             >
-              <div className="gestor-kpi-header">
-                <span className="gestor-kpi-label">3ª Fase: Admitidos</span>
-                <span className="gestor-kpi-icon-wrap success"><CheckCircle2 size={20} /></span>
-              </div>
-              <div className="gestor-kpi-value text-success">{stats.admitidos}</div>
-              <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Provimento efectivo</span>
-              </div>
-            </div>
-
-            <div 
-              className="gestor-kpi-card"
-              onClick={() => {
-                setFiltroStatus('Aprovado (Suplente)');
-                setGestorTab('inscritos');
-              }}
-              style={{ cursor: 'pointer' }}
-              title="Clique para filtrar candidatos suplentes"
+              <span className="cg-kpi-tile-label">Entrevista</span>
+              <span className="cg-kpi-tile-value is-info">{stats.entrevista}</span>
+            </button>
+            <button
+              type="button"
+              className="cg-kpi-tile"
+              onClick={() => { setFiltroStatus('Admitido'); setGestorTab('inscritos'); }}
             >
-              <div className="gestor-kpi-header">
-                <span className="gestor-kpi-label">3ª Fase: Suplentes</span>
-                <span className="gestor-kpi-icon-wrap warning"><Award size={20} /></span>
-              </div>
-              <div className="gestor-kpi-value text-warning">{stats.suplentes}</div>
-              <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Lista de reserva</span>
-              </div>
-            </div>
-
-            <div 
-              className="gestor-kpi-card"
-              onClick={() => {
-                setFiltroStatus('Excluído');
-                setGestorTab('inscritos');
-              }}
-              style={{ cursor: 'pointer' }}
-              title="Clique para filtrar candidaturas excluídas"
+              <span className="cg-kpi-tile-label">Admitidos</span>
+              <span className="cg-kpi-tile-value is-success">{stats.admitidos}</span>
+            </button>
+            <button
+              type="button"
+              className="cg-kpi-tile"
+              onClick={() => { setFiltroStatus('Aprovado (Suplente)'); setGestorTab('inscritos'); }}
             >
-              <div className="gestor-kpi-header">
-                <span className="gestor-kpi-label">Candidaturas Excluídas</span>
-                <span className="gestor-kpi-icon-wrap danger"><XCircle size={20} /></span>
-              </div>
-              <div className="gestor-kpi-value text-danger">{stats.excluidos}</div>
-              <div className="gestor-kpi-footer">
-                <span className="gestor-kpi-sub">Com fundamentação</span>
-              </div>
-            </div>
+              <span className="cg-kpi-tile-label">Suplentes</span>
+              <span className="cg-kpi-tile-value is-warning">{stats.suplentes}</span>
+            </button>
+            <button
+              type="button"
+              className="cg-kpi-tile"
+              onClick={() => { setFiltroStatus('Excluído'); setGestorTab('inscritos'); }}
+            >
+              <span className="cg-kpi-tile-label">Excluídos</span>
+              <span className="cg-kpi-tile-value is-danger">{stats.excluidos}</span>
+            </button>
           </div>
 
-          {/* SECÇÃO CENTRAL DE GRÁFICOS E ANÁLISE */}
           <div className="gestor-dashboard-cols">
-            {/* Coluna 1: Distribuição por Vaga / Concorrência */}
             <div className="gestor-panel-card">
               <div className="gestor-panel-header">
-                <h3>
-                  <Briefcase size={18} color="#c32026" />
-                  Concorrência por Carreira / Aviso de Abertura
-                </h3>
+                <h3>Concorrência por Carreira</h3>
               </div>
               <div className="gestor-panel-body">
                 {INITIAL_VAGAS.map(vaga => {
@@ -2931,14 +2860,14 @@ export default function GestorPortalModule({
                       <div className="gestor-progress-labels">
                         <span className="vaga-name">{vaga.titulo}</span>
                         <span className="vaga-numbers">
-                          <strong>{inscritosCount}</strong> inscritos / <strong>{vaga.vagas}</strong> vagas 
+                          <strong>{inscritosCount}</strong> inscritos / <strong>{vaga.vagas}</strong> vagas
                           <span className="ratio-tag">({ratio}:1)</span>
                         </span>
                       </div>
                       <div className="gestor-progress-bar-bg">
-                        <div 
-                          className="gestor-progress-bar-fill" 
-                          style={{ width: `${Math.max(12, Math.min(100, percentVagas))}%` }}
+                        <div
+                          className="gestor-progress-bar-fill"
+                          style={{ width: `${Math.max(4, Math.min(100, percentVagas))}%` }}
                         />
                       </div>
                     </div>
@@ -2947,13 +2876,9 @@ export default function GestorPortalModule({
               </div>
             </div>
 
-            {/* Coluna 2: Distribuição por Província (12 Unidades: Direcção Geral + 11 Províncias) */}
             <div className="gestor-panel-card">
               <div className="gestor-panel-header">
-                <h3>
-                  <MapPin size={18} color="#c32026" />
-                  Distribuição Territorial de Candidaturas
-                </h3>
+                <h3>Distribuição Territorial</h3>
               </div>
               <div className="gestor-panel-body">
                 <div className="gestor-prov-grid">
@@ -2965,12 +2890,13 @@ export default function GestorPortalModule({
                   ))}
                 </div>
 
-                <div className="gestor-quick-card-banner">
-                  <h4>Avaliação em Curso</h4>
-                  <p>Existem <strong>{stats.analise}</strong> candidaturas a aguardar conferência de documentos.</p>
+                <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--portal-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 13.5, color: 'var(--portal-text-muted)' }}>
+                    <strong style={{ color: 'var(--portal-text-main)' }}>{stats.analise}</strong> candidatura(s) em análise documental.
+                  </span>
                   <button
                     type="button"
-                    className="gestor-btn-primary-red"
+                    className="cg-btn cg-btn-primary"
                     onClick={() => {
                       const primeiroPendente = candidatos.find(c => c.status === 'Em Análise Documental' || c.status === 'Em análise' || c.status === 'Submetida');
                       if (primeiroPendente) {
@@ -2980,102 +2906,19 @@ export default function GestorPortalModule({
                       }
                     }}
                   >
-                    <FileSignature size={16} />
-                    <span>Avaliar Candidatos Pendentes</span>
+                    <span>Avaliar Pendentes</span>
                   </button>
                 </div>
               </div>
             </div>
-
           </div>
 
-          {/* ========================================================
-              SECÇÃO EM DESTAQUE ABAIXO: FUNIL DO CONCURSO EXPANDIDO
-              ======================================================== */}
-          <div className="gestor-funnel-full-card fadeIn">
-            <div className="gestor-funnel-header">
-              <div className="gestor-funnel-header-titles">
-                <div className="gestor-funnel-icon-wrap">
-                  <PieChart size={22} color="#ffffff" />
-                </div>
-                <div>
-                  <h3>Progresso dos Candidatos no Concurso</h3>
-                  <p>
-                    Acompanhamento simples de todos os candidatos: desde a inscrição inicial, passando pela entrevista, até ao resultado final.
-                  </p>
-                </div>
+          <div className="cg-stages-grid">
+            <div className="gestor-panel-card">
+              <div className="gestor-panel-header">
+                <h3>Etapas de Avaliação</h3>
               </div>
-
-              <div className="gestor-funnel-header-tags">
-                <span className="funnel-badge-count">
-                  {stats.total} Candidaturas
-                </span>
-              </div>
-            </div>
-
-            {/* CONTEÚDO PRINCIPAL EXPANDIDO DO FUNIL */}
-            <div className="gestor-funnel-expanded-body">
-              {/* LADO 1: GRÁFICO DONUT GRANDE & PROEMINENTE */}
-              <div className="funnel-expanded-donut-col">
-                <div className="gestor-donut-svg-container large">
-                  <svg viewBox="0 0 240 240" className="gestor-donut-svg">
-                    <circle
-                      cx="120"
-                      cy="120"
-                      r="84"
-                      fill="none"
-                      stroke="rgba(148, 163, 184, 0.2)"
-                      strokeWidth="26"
-                    />
-                    {donutSegmentsLarge.map((seg, idx) => (
-                      <circle
-                        key={idx}
-                        cx="120"
-                        cy="120"
-                        r="84"
-                        fill="none"
-                        stroke={seg.color}
-                        strokeWidth="26"
-                        strokeDasharray={`${seg.dashLength} ${seg.dashGap}`}
-                        strokeDashoffset={seg.dashOffset}
-                        strokeLinecap="butt"
-                        transform="rotate(-90 120 120)"
-                        className="donut-segment"
-                      >
-                        <title>{`${seg.label}: ${seg.value} (${seg.percentage}%)`}</title>
-                      </circle>
-                    ))}
-                  </svg>
-                  <div className="gestor-donut-center-content">
-                    <span className="donut-center-num large">{stats.total}</span>
-                    <span className="donut-center-txt">Candidaturas</span>
-                    <span className="donut-center-sub">100% Auditadas</span>
-                  </div>
-                </div>
-
-                <div className="donut-quick-summary">
-                  <div className="donut-summary-row">
-                    <span className="dot-circle" style={{ backgroundColor: '#16a34a' }} />
-                    <span>Admitidos + Suplentes:</span>
-                    <strong>{stats.admitidos + stats.suplentes} ({stats.total > 0 ? Math.round(((stats.admitidos + stats.suplentes) / stats.total) * 100) : 0}%)</strong>
-                  </div>
-                  <div className="donut-summary-row">
-                    <span className="dot-circle" style={{ backgroundColor: '#2563eb' }} />
-                    <span>Em Entrevista:</span>
-                    <strong>{stats.entrevista} ({stats.total > 0 ? Math.round((stats.entrevista / stats.total) * 100) : 0}%)</strong>
-                  </div>
-                  <div className="donut-summary-row">
-                    <span className="dot-circle" style={{ backgroundColor: '#64748b' }} />
-                    <span>Em Análise Documental:</span>
-                    <strong>{stats.analise} ({stats.total > 0 ? Math.round((stats.analise / stats.total) * 100) : 0}%)</strong>
-                  </div>
-                </div>
-              </div>
-
-              {/* LADO 2: PIPELINE PROGRESSIVO DAS FASES DO FUNIL */}
-              <div className="funnel-expanded-pipeline-col">
-                <h4 className="pipeline-col-title">Etapas de Avaliação do Concurso</h4>
-                
+              <div className="gestor-panel-body">
                 <div className="pipeline-stages-list">
                   {funnelStages.map((stage, idx) => {
                     const pct = stats.total > 0 ? Math.round((stage.count / stats.total) * 100) : 0;
@@ -3093,62 +2936,40 @@ export default function GestorPortalModule({
                             <span className="stage-pct">({pct}%)</span>
                           </div>
                         </div>
-
                         <div className="stage-bar-track">
                           <div
                             className="stage-bar-fill"
                             style={{
-                              width: `${Math.max(6, pct)}%`,
+                              width: `${Math.max(2, pct)}%`,
                               backgroundColor: stage.color
                             }}
                           />
                         </div>
-
-                        <div className="stage-desc">{stage.desc}</div>
                       </div>
                     );
                   })}
                 </div>
               </div>
+            </div>
 
-              {/* LADO 3: CARTÕES DE EFICIÊNCIA & INDICADORES ESTRATÉGICOS */}
-              <div className="funnel-expanded-kpis-col">
-                <h4 className="pipeline-col-title">Indicadores Principais</h4>
-
-                <div className="funnel-kpi-card green">
-                  <div className="funnel-kpi-top">
-                    <span className="kpi-label">Taxa de Sucesso</span>
-                    <ShieldCheck size={20} className="kpi-icon" />
+            <div className="gestor-panel-card">
+              <div className="gestor-panel-header">
+                <h3>Resumo do Concurso</h3>
+              </div>
+              <div className="gestor-panel-body">
+                <div className="cg-summary-metrics">
+                  <div className="cg-summary-metric-row">
+                    <span>Taxa de admissibilidade</span>
+                    <strong>{taxaAdmissibilidade}%</strong>
                   </div>
-                  <div className="funnel-kpi-value">{taxaAdmissibilidade}%</div>
-                  <div className="funnel-kpi-footnote">Candidatos admitidos ou suplentes</div>
-                </div>
-
-                <div className="funnel-kpi-card blue">
-                  <div className="funnel-kpi-top">
-                    <span className="kpi-label">Processos Já Avaliados</span>
-                    <CheckCircle2 size={20} className="kpi-icon" />
+                  <div className="cg-summary-metric-row">
+                    <span>Processos avaliados</span>
+                    <strong>{taxaTriagemConcluida}%</strong>
                   </div>
-                  <div className="funnel-kpi-value">{taxaTriagemConcluida}%</div>
-                  <div className="funnel-kpi-footnote">{stats.total - stats.analise} de {stats.total} candidaturas analisadas</div>
-                </div>
-
-                <div className="funnel-kpi-card red">
-                  <div className="funnel-kpi-top">
-                    <span className="kpi-label">Taxa de Exclusão</span>
-                    <XCircle size={20} className="kpi-icon" />
+                  <div className="cg-summary-metric-row">
+                    <span>Taxa de exclusão</span>
+                    <strong>{stats.taxaExclusao}%</strong>
                   </div>
-                  <div className="funnel-kpi-value">{stats.taxaExclusao}%</div>
-                  <div className="funnel-kpi-footnote">{stats.excluidos} excluídos por não cumprirem os requisitos</div>
-                </div>
-
-                <div className="funnel-kpi-card gold">
-                  <div className="funnel-kpi-top">
-                    <span className="kpi-label">Tempo Médio de Avaliação</span>
-                    <Clock size={20} className="kpi-icon" />
-                  </div>
-                  <div className="funnel-kpi-value">2.4 Dias</div>
-                  <div className="funnel-kpi-footnote">Média de resposta para cada etapa</div>
                 </div>
               </div>
             </div>
@@ -3157,17 +2978,63 @@ export default function GestorPortalModule({
       )}
 
       {/* ========================================================
-          ABA 2: INSCRITOS NO CONCURSO ("VER OS QUE SE INSCREVERAM")
+          ABA 2: INSCRITOS NO CONCURSO
           ======================================================== */}
       {gestorTab === 'inscritos' && (
         <div className="gestor-tab-content fadeIn">
-          {/* BARRA DE FILTROS E BUSCA */}
-          <div className="gestor-toolbar-card">
+          <div className="cg-pub-intro">
+            <div>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Inscritos no Concurso</h1>
+            </div>
+
+            <div className="cg-pub-actions">
+              <button
+                type="button"
+                className="cg-btn"
+                onClick={() => sincronizarComServidor(true)}
+                disabled={estadoServidor.estado === 'a-carregar'}
+              >
+                <RefreshCw size={14} />
+                <span>Actualizar</span>
+              </button>
+              <button
+                type="button"
+                className="cg-btn"
+                onClick={handleExportCSV}
+              >
+                <Download size={14} />
+                <span>CSV</span>
+              </button>
+              <button
+                type="button"
+                className="cg-btn"
+                onClick={handleImprimirPautaInscritos}
+              >
+                <Printer size={14} />
+                <span>Imprimir</span>
+              </button>
+              <button
+                type="button"
+                className="cg-btn"
+                style={{ color: '#c32026', borderColor: 'rgba(195, 32, 38, 0.35)' }}
+                onClick={() => {
+                  setSenhaResetGeral('');
+                  setErroResetGeral('');
+                  setIsModalResetGeralOpen(true);
+                }}
+              >
+                <span>Repor</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="cg-search-toolbar">
             <div className="gestor-search-input-wrap">
-              <Search size={18} className="search-icon" />
+              <Search size={16} className="search-icon" />
               <input
                 type="text"
-                placeholder="Pesquisar por Nome, Número de BI, NUIT ou Código de Protocolo..."
+                placeholder="Pesquisar por nome, BI, NUIT, protocolo, carreira ou província..."
                 value={buscaInscrito}
                 onChange={(e) => handleBuscaInscritoChange(e.target.value)}
                 className="gestor-search-input"
@@ -3178,101 +3045,17 @@ export default function GestorPortalModule({
                   className="clear-search-btn"
                   onClick={() => handleBuscaInscritoChange('')}
                 >
-                  ✕
+                  ×
                 </button>
               )}
             </div>
 
-            <div className="gestor-filters-row">
-              <div className="gestor-filter-select-group">
-                <label>Carreira:</label>
-                <select value={filtroVaga} onChange={(e) => handleFiltroVagaChange(e.target.value)}>
-                  <option value="todas">Todas as Carreiras</option>
-                  {opcoesCarreiras.map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="gestor-filter-select-group">
-                <label>Província:</label>
-                <select value={filtroProvincia} onChange={(e) => handleFiltroProvinciaChange(e.target.value)}>
-                  <option value="todas">Todas as Províncias</option>
-                  {PROVINCIAS_MOCAMBIQUE.map(p => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="gestor-filter-select-group">
-                <label>Fase / Estado:</label>
-                <select value={filtroStatus} onChange={(e) => handleFiltroStatusChange(e.target.value)}>
-                  <option value="todos">Todos os Estados</option>
-                  <option value="Em Análise Documental">1ª Fase: Em Análise Documental</option>
-                  <option value="Admitido na Análise Documental">1ª Fase: Admitido(a) na Análise Documental</option>
-                  <option value="Excluído na Análise Documental">1ª Fase: Excluído(a) na Análise Documental</option>
-                  <option value="Entrevista Profissional">2ª Fase: Convocado(a) p/ Entrevista</option>
-                  <option value="Excluído na Entrevista">2ª Fase: Excluído(a) na Entrevista</option>
-                  <option value="Admitido">3ª Fase: Admitido(a) (Vaga Efetiva)</option>
-                  <option value="Aprovado (Suplente)">3ª Fase: Aprovado(a) (Suplente / Reserva)</option>
-                  <option value="Excluído">Excluídos do Concurso (Todos)</option>
-                </select>
-              </div>
-
-              <div className="gestor-filter-select-group">
-                <label>Género:</label>
-                <select value={filtroGenero} onChange={(e) => handleFiltroGeneroChange(e.target.value)}>
-                  <option value="todos">Todos</option>
-                  <option value="Masculino">Masculino</option>
-                  <option value="Feminino">Feminino</option>
-                </select>
-              </div>
-
-              <div className="gestor-toolbar-actions">
-                <button
-                  type="button"
-                  className="gestor-btn-outline"
-                  style={{ color: '#c32026', borderColor: 'rgba(195, 32, 38, 0.35)', background: 'rgba(195, 32, 38, 0.05)' }}
-                  onClick={() => {
-                    setSenhaResetGeral('');
-                    setErroResetGeral('');
-                    setIsModalResetGeralOpen(true);
-                  }}
-                  title="Repor todos os candidatos no estado inicial de teste (requer confirmação com senha do gestor)"
-                >
-                  <RefreshCw size={15} />
-                  <span>Repor Candidaturas (Requer Senha)</span>
-                </button>
-                <button
-                  type="button"
-                  className="gestor-btn-outline"
-                  onClick={handleExportCSV}
-                  title="Descarregar lista em formato CSV"
-                >
-                  <Download size={15} />
-                  <span>Exportar CSV</span>
-                </button>
-                <button
-                  type="button"
-                  className="gestor-btn-outline"
-                  onClick={handleImprimirPautaInscritos}
-                  title="Imprimir listagem oficial timbrada de candidatos inscritos"
-                >
-                  <Printer size={15} />
-                  <span>Imprimir</span>
-                </button>
-                <button
-                  type="button"
-                  className="gestor-btn-outline"
-                  onClick={() => sincronizarComServidor(true)}
-                  disabled={estadoServidor.estado === 'a-carregar'}
-                  title="Carregar do servidor ou sincronizar base de dados local"
-                >
-                  <RefreshCw size={15} />
-                  <span>Actualizar do servidor</span>
-                </button>
-              </div>
-            </div>
+            {filtroStatus !== 'todos' && (
+              <span className="cg-active-filter-chip">
+                {filtroStatus}
+                <button type="button" onClick={() => handleFiltroStatusChange('todos')} aria-label="Remover estado seleccionado">×</button>
+              </span>
+            )}
           </div>
 
           {/* CONTADOR DE RESULTADOS E PAGINAÇÃO */}
@@ -3533,59 +3316,55 @@ export default function GestorPortalModule({
           ======================================================== */}
       {gestorTab === 'deliberacao' && (
         <div className="gestor-tab-content fadeIn">
-          {/* CABEÇALHO SÓBRIO E SEM POLUIÇÃO (REGRA 1) */}
-          <div className="deliberacao-module-header">
-            <div className="deliberacao-header-row">
-              <div className="deliberacao-header-left">
-                <h2>Avaliação de Candidatos</h2>
-              </div>
+          <div className="cg-pub-intro">
+            <div>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Avaliação de Candidatos</h1>
+            </div>
 
-              <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                {isAdminJuri && (
-                  <button
-                    type="button"
-                    className="btn-deliberacao-primary-green"
-                    style={{ backgroundColor: '#b45309', borderColor: '#92400e' }}
-                    title="Conceder Homologação Final oficial do Administrador do Júri a todos os processos deliberados, blindando definitivamente os resultados contra alterações"
-                    onClick={() => {
-                      const count = homologarFinalAdministradorJuriTodas(currentUser);
-                      reloadData();
-                      if (onNotify) {
-                        if (count > 0) {
-                          onNotify('success', `${count} processo(s) com Homologação Final concluída pelo Administrador do Júri! Resultados blindados.`);
-                        } else {
-                          onNotify('info', 'Não existem deliberações pendentes de homologação final do Júri.');
-                        }
+            <div className="cg-pub-actions">
+              {isAdminJuri && (
+                <button
+                  type="button"
+                  className="cg-btn"
+                  style={{ borderColor: '#b45309', color: '#b45309' }}
+                  title="Conceder Homologação Final oficial do Administrador do Júri a todos os processos deliberados"
+                  onClick={() => {
+                    const count = homologarFinalAdministradorJuriTodas(currentUser);
+                    reloadData();
+                    if (onNotify) {
+                      if (count > 0) {
+                        onNotify('success', `${count} processo(s) com Homologação Final concluída pelo Administrador do Júri!`);
+                      } else {
+                        onNotify('info', 'Não existem deliberações pendentes de homologação final do Júri.');
                       }
-                    }}
-                  >
-                    <ShieldCheck size={14} />
-                    <span>Homologação Final do Júri (Blindar Todos)</span>
-                  </button>
-                )}
+                    }
+                  }}
+                >
+                  <span>Homologação Final</span>
+                </button>
+              )}
 
-                {isPrincipalOrSuper && (
-                  <button
-                    type="button"
-                    className="btn-deliberacao-primary-green"
-                    title="Homologar e publicar oficialmente todas as deliberações pendentes nas contas dos candidatos"
-                    onClick={() => {
-                      const count = homologarEPublicarTodasCandidaturas(currentUser);
-                      reloadData();
-                      if (onNotify) {
-                        if (count > 0) {
-                          onNotify('success', `${count} deliberação(ões) homologada(s) e publicada(s) oficialmente pelo DG-DGA!`);
-                        } else {
-                          onNotify('info', 'Todas as candidaturas já se encontram homologadas e publicadas.');
-                        }
+              {isPrincipalOrSuper && (
+                <button
+                  type="button"
+                  className="cg-btn cg-btn-primary"
+                  title="Homologar e publicar oficialmente todas as deliberações pendentes"
+                  onClick={() => {
+                    const count = homologarEPublicarTodasCandidaturas(currentUser);
+                    reloadData();
+                    if (onNotify) {
+                      if (count > 0) {
+                        onNotify('success', `${count} deliberação(ões) homologada(s) e publicada(s) oficialmente pelo DG-DGA!`);
+                      } else {
+                        onNotify('info', 'Todas as candidaturas já se encontram homologadas e publicadas.');
                       }
-                    }}
-                  >
-                    <CheckCircle2 size={14} />
-                    <span>Homologar e Publicar Todos</span>
-                  </button>
-                )}
-              </div>
+                    }
+                  }}
+                >
+                  <span>Homologar e Publicar Todos</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -3666,41 +3445,19 @@ export default function GestorPortalModule({
                 <h3>Candidatos ({filteredDeliberacaoCandidatos.length})</h3>
               </div>
 
-              {/* PESQUISA E FILTROS RÁPIDOS */}
+              {/* PESQUISA RÁPIDA */}
               <div className="deliberacao-sidebar-search">
                 <div className="deliberacao-search-box">
                   <Search size={14} className="search-icon" />
                   <input
                     type="text"
-                    placeholder="Filtrar por nome, BI, NUIT..."
+                    placeholder="Pesquisar nome, BI ou NUIT..."
                     value={buscaDeliberacao}
                     onChange={(e) => setBuscaDeliberacao(e.target.value)}
                   />
                   {buscaDeliberacao && (
-                    <button type="button" onClick={() => setBuscaDeliberacao('')}>✕</button>
+                    <button type="button" onClick={() => setBuscaDeliberacao('')}>×</button>
                   )}
-                </div>
-
-                <div className="deliberacao-sidebar-filters-row">
-                  <select
-                    value={filtroDeliberacaoVaga}
-                    onChange={(e) => setFiltroDeliberacaoVaga(e.target.value)}
-                  >
-                    <option value="todas">Todas as Carreiras</option>
-                    {INITIAL_VAGAS.map(v => (
-                      <option key={v.id} value={v.titulo}>{v.titulo}</option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={filtroDeliberacaoProvincia}
-                    onChange={(e) => setFiltroDeliberacaoProvincia(e.target.value)}
-                  >
-                    <option value="todas">Todas Províncias</option>
-                    {PROVINCIAS_MOCAMBIQUE.map(p => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
                 </div>
               </div>
 
@@ -4601,19 +4358,21 @@ export default function GestorPortalModule({
           ======================================================== */}
       {gestorTab === 'pautas' && (
         <div className="gestor-tab-content fadeIn">
-          <div className="pautas-header-bar">
+          <div className="cg-pub-intro">
             <div>
-              <h3>Pautas e Editais Oficiais Publicados</h3>
-              <p>Documentos oficiais homologados pela comissão para consulta pública e afixação institucional.</p>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Pautas e Editais</h1>
             </div>
-            <button
-              type="button"
-              className="gestor-btn-primary-red"
-              onClick={() => setIsNovoEditalModalOpen(true)}
-            >
-              <FilePlus2 size={16} />
-              <span>Publicar Novo Edital Oficial</span>
-            </button>
+            <div className="cg-pub-actions">
+              <button
+                type="button"
+                className="cg-btn cg-btn-primary"
+                onClick={() => setIsNovoEditalModalOpen(true)}
+              >
+                <FilePlus2 size={15} />
+                <span>Publicar Edital</span>
+              </button>
+            </div>
           </div>
 
           <div className="pautas-cards-grid">
@@ -4693,56 +4452,48 @@ export default function GestorPortalModule({
           ======================================================== */}
       {gestorTab === 'vagas' && (
         <div className="gestor-tab-content fadeIn">
-          {/* TOPO INSTITUCIONAL COM VISUAL SERNIC */}
-          <div className="vagas-gestor-header">
+          <div className="cg-pub-intro">
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: 'var(--portal-text-main)' }}>
-                Quotas, Editais & Carreiras Oficiais Autorizadas
-              </h3>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Vagas e Quotas</h1>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
-              <div className="total-vagas-badge">
-                Total de Vagas: <strong>{vagas.reduce((acc, v) => acc + (Number(v.vagas) || 0), 0)} Autorizadas</strong>
-              </div>
+            <div className="cg-pub-actions">
+              <span className="cg-badge cg-badge-neutral">
+                {vagas.reduce((acc, v) => acc + (Number(v.vagas) || 0), 0)} vagas
+              </span>
               <button
                 type="button"
-                className="gestor-btn-primary-red"
+                className="cg-btn cg-btn-primary"
                 onClick={handleOpenNovoConcursoGestor}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.1rem' }}
               >
-                <Plus size={16} />
-                <span>Lançar Novo Concurso Oficial</span>
+                <Plus size={15} />
+                <span>Novo Concurso</span>
               </button>
               <button
                 type="button"
-                className="gestor-btn-outline"
+                className="cg-btn"
                 onClick={handleOpenNovaCarreira}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.1rem' }}
               >
-                <Briefcase size={15} />
-                <span>Nova Carreira SERNIC</span>
+                <span>Nova Carreira</span>
               </button>
             </div>
           </div>
 
-          {/* ALTERNADOR DE MODO: EDITAIS DE VAGAS vs CARREIRAS OFICIAIS */}
           <div className="vagas-mode-switcher-bar">
             <button
               type="button"
               className={`vagas-mode-pill ${vagasTabMode === 'editais' ? 'active' : ''}`}
               onClick={() => setVagasTabMode('editais')}
             >
-              <FileText size={16} />
-              <span>Concursos & Quotas de Vagas ({vagas.length})</span>
+              Concursos & Quotas ({vagas.length})
             </button>
             <button
               type="button"
               className={`vagas-mode-pill ${vagasTabMode === 'carreiras' ? 'active' : ''}`}
               onClick={() => setVagasTabMode('carreiras')}
             >
-              <Briefcase size={16} />
-              <span>Carreiras Oficiais SERNIC ({carreiras.length})</span>
+              Carreiras ({carreiras.length})
             </button>
           </div>
 
@@ -4984,15 +4735,14 @@ export default function GestorPortalModule({
           ======================================================== */}
       {gestorTab === 'auditoria' && (
         <div className="gestor-tab-content fadeIn">
-          <div className="auditoria-header-bar">
+          <div className="cg-pub-intro">
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: 'var(--portal-text-main)' }}>
-                Histórico e Registo de Atividades
-              </h3>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Livro de Auditoria</h1>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="cg-pub-actions">
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <Search size={15} style={{ position: 'absolute', left: '0.75rem', color: 'var(--portal-text-muted)', pointerEvents: 'none' }} />
+                <Search size={15} style={{ position: 'absolute', left: '0.85rem', color: 'var(--portal-text-muted)', pointerEvents: 'none' }} />
                 <input
                   type="text"
                   placeholder="Pesquisar registo..."
@@ -5003,25 +4753,25 @@ export default function GestorPortalModule({
                   }}
                   style={{
                     height: '38px',
-                    paddingLeft: '2.2rem',
-                    paddingRight: '0.75rem',
-                    fontSize: '0.84rem',
-                    borderRadius: '8px',
+                    paddingLeft: '2.3rem',
+                    paddingRight: '0.9rem',
+                    fontSize: '0.86rem',
+                    borderRadius: '9999px',
                     border: '1px solid var(--portal-border)',
                     background: 'var(--portal-card-bg)',
                     color: 'var(--portal-text-main)',
                     outline: 'none',
-                    minWidth: '220px'
+                    minWidth: '230px'
                   }}
                 />
               </div>
               <button
                 type="button"
-                className="gestor-btn-outline"
+                className="cg-btn"
                 onClick={() => window.print()}
               >
-                <Printer size={15} />
-                <span>Imprimir Livro de Atas</span>
+                <Printer size={14} />
+                <span>Imprimir</span>
               </button>
             </div>
           </div>
@@ -5253,78 +5003,47 @@ export default function GestorPortalModule({
 
       {gestorTab === 'definicoes' && (
         <div className="gestor-tab-content fadeIn definicoes-tab-container">
+          <div className="cg-pub-intro">
+            <div>
+              <span className="cg-pub-kicker">Gestão e Júri</span>
+              <h1 className="cg-pub-title">Definições</h1>
+            </div>
+          </div>
+
+          <div className="filter-tabs-bar cg-subtabs-bar" role="tablist" aria-label="Secções de definições">
+            {[
+              { id: 'carreiras', label: 'Carreiras' },
+              { id: 'perfis', label: 'Perfis' },
+              { id: 'cursos', label: 'Cursos' },
+              { id: 'locais', label: 'Locais' },
+              { id: 'temas', label: 'Aparência' },
+              { id: 'idioma', label: 'Idioma' },
+              { id: 'geral', label: 'Parâmetros' }
+            ].map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                role="tab"
+                aria-selected={definicoesSubTab === sub.id}
+                className={`filter-tab-btn ${definicoesSubTab === sub.id ? 'active' : ''}`}
+                onClick={() => setDefinicoesSubTab(sub.id)}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
           {/* ========================================================
-              SUB-ABA 0: GESTÃO & EDIÇÃO DE CARREIRAS OFICIAIS DO SERNIC
+              SUB-ABA 0: CARREIRAS
               ======================================================== */}
           {definicoesSubTab === 'carreiras' && (
             <div className="definicoes-panel-body fadeIn">
-              <div className="definicoes-panel-top">
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.25rem' }}>
-                    <span className="carreira-badge-regime">
-                      <ShieldCheck size={14} />
-                      <span>Estatuto Orgânico do SERNIC</span>
-                    </span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--portal-text-muted)' }}>
-                      Decreto n.º 24/2017 & EGFAE
-                    </span>
-                  </div>
-                  <h4 style={{ margin: '0 0 0.3rem 0', fontSize: '1.25rem', fontWeight: 800, color: 'var(--portal-text-main)' }}>
-                    Quadro Geral de Carreiras Oficiais & Parâmetros de Ingresso
-                  </h4>
-                  <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--portal-text-muted)' }}>
-                    Gestão, edição de regimes estatutários, graus académicos de acesso, enquadramentos na TSU e quotas autorizadas.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="gestor-btn-outline"
-                    onClick={reloadData}
-                    title="Recarregar e sincronizar carreiras"
-                  >
-                    <RefreshCw size={15} />
-                    <span>Actualizar</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="gestor-btn-primary-red"
-                    onClick={handleOpenNovaCarreira}
-                  >
-                    <Plus size={16} />
-                    <span>Homologar Nova Carreira</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* BARRA DE ESTATÍSTICAS E RESUMO DAS CARREIRAS */}
-              <div className="carreira-kpi-ribbon">
-                <div className="carreira-kpi-pill">
-                  <span className="carreira-kpi-num">{carreiras.length}</span>
-                  <span className="carreira-kpi-label">Carreiras no Quadro</span>
-                </div>
-                <div className="carreira-kpi-pill">
-                  <span className="carreira-kpi-num green">{carreiras.filter(c => c.status === 'Activa').length}</span>
-                  <span className="carreira-kpi-label">Carreiras Activas</span>
-                </div>
-                <div className="carreira-kpi-pill">
-                  <span className="carreira-kpi-num red">{carreiras.reduce((acc, c) => acc + (Number(c.vagas) || 0), 0)}</span>
-                  <span className="carreira-kpi-label">Quotas de Vagas Fixadas</span>
-                </div>
-                <div className="carreira-kpi-pill">
-                  <span className="carreira-kpi-num gold">{carreiras.filter(c => (c.regime || '').includes('Especial')).length}</span>
-                  <span className="carreira-kpi-label">Regimes Especiais Policiais</span>
-                </div>
-              </div>
-
-              {/* FILTROS E PESQUISA DE CARREIRAS */}
-              <div className="definicoes-filters-group" style={{ marginBottom: '0.5rem' }}>
+              <div className="cg-search-toolbar">
                 <div className="definicoes-search-box">
                   <Search size={16} />
                   <input
                     type="text"
-                    placeholder="Pesquisar carreira por nome, código, ramo ou cursos..."
+                    placeholder="Pesquisar carreira por nome, código ou formação..."
                     value={buscaCarreira}
                     onChange={(e) => setBuscaCarreira(e.target.value)}
                   />
@@ -5335,40 +5054,24 @@ export default function GestorPortalModule({
                   )}
                 </div>
 
-                <select
-                  className="definicoes-select"
-                  value={filtroRegimeCarreira}
-                  onChange={(e) => setFiltroRegimeCarreira(e.target.value)}
-                >
-                  <option value="todos">Todos os Regimes Estatutários</option>
-                  <option value="Carreira de Regime Especial - SERNIC">Regime Especial SERNIC</option>
-                  <option value="Carreira Técnica Especial Forense">Técnica Especial Forense</option>
-                  <option value="Carreira Técnica Superior Especializada">Técnica Superior Especializada</option>
-                  <option value="Carreira Especial de Saúde Forense">Saúde Forense</option>
-                  <option value="Carreira de Apoio Policial">Apoio Policial</option>
-                  <option value="Carreira de Regime Especial - Intervenção Rápida">Intervenção Rápida</option>
-                </select>
-
-                <select
-                  className="definicoes-select"
-                  value={filtroGrauCarreira}
-                  onChange={(e) => setFiltroGrauCarreira(e.target.value)}
-                >
-                  <option value="todos">Todos os Níveis de Escolaridade</option>
-                  <option value="Licenciatura">Licenciatura</option>
-                  <option value="12ª Classe / Nível Médio">12ª Classe / Nível Médio</option>
-                  <option value="Mestrado">Mestrado</option>
-                </select>
-
-                <select
-                  className="definicoes-select"
-                  value={filtroStatusCarreira}
-                  onChange={(e) => setFiltroStatusCarreira(e.target.value)}
-                >
-                  <option value="todos">Todos os Estados</option>
-                  <option value="Activa">Activa</option>
-                  <option value="Inactiva">Inactiva</option>
-                </select>
+                <div className="cg-pub-actions">
+                  <button
+                    type="button"
+                    className="cg-btn"
+                    onClick={reloadData}
+                  >
+                    <RefreshCw size={14} />
+                    <span>Actualizar</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cg-btn cg-btn-primary"
+                    onClick={handleOpenNovaCarreira}
+                  >
+                    <Plus size={15} />
+                    <span>Nova Carreira</span>
+                  </button>
+                </div>
               </div>
 
               {/* LISTA / GRID DE CARREIRAS COM DESIGN INSTITUCIONAL DE ALTO PADRÃO */}
@@ -5498,99 +5201,54 @@ export default function GestorPortalModule({
               ======================================================== */}
           {definicoesSubTab === 'perfis' && (
             <div className="definicoes-panel-body fadeIn">
-              {/* TOPO HUMANIZADO E INSTITUCIONAL */}
-              <div className="definicoes-panel-top">
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
-                    <span className="carreira-badge-regime" style={{ borderColor: 'rgba(195, 32, 38, 0.25)', color: '#c32026', background: 'rgba(195, 32, 38, 0.08)' }}>
-                      <ShieldCheck size={14} />
-                      <span>Governança Humanizada & Segurança Institucional</span>
-                    </span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--portal-text-muted)' }}>
-                      Comissão Central do Concurso • SERNIC Moçambique
-                    </span>
-                  </div>
-                  <h4 style={{ margin: '0 0 0.35rem 0', fontSize: '1.28rem', fontWeight: 800, color: 'var(--portal-text-main)' }}>
-                    Gestão de Perfis de Acesso & Acessibilidade
-                  </h4>
-                  <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--portal-text-muted)', maxWidth: '780px', lineHeight: 1.5 }}>
-                    Credenciamento dos membros do júri, delegação de competências deliberativas e calibração de acessibilidade para uma experiência humanizada, simples e transparente.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+                <div className="vagas-mode-switcher-bar" style={{ marginBottom: 0 }}>
                   <button
                     type="button"
-                    className="gestor-btn-outline"
-                    onClick={reloadData}
-                    title="Recarregar perfis e definições"
+                    className={`vagas-mode-pill ${perfisViewMode === 'membros' ? 'active' : ''}`}
+                    onClick={() => setPerfisViewMode('membros')}
                   >
-                    <RefreshCw size={15} />
+                    Membros ({perfis.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`vagas-mode-pill ${perfisViewMode === 'acessibilidade' ? 'active' : ''}`}
+                    onClick={() => setPerfisViewMode('acessibilidade')}
+                  >
+                    Acessibilidade
+                  </button>
+                </div>
+
+                <div className="cg-pub-actions">
+                  <button
+                    type="button"
+                    className="cg-btn"
+                    onClick={reloadData}
+                  >
+                    <RefreshCw size={14} />
                     <span>Actualizar</span>
                   </button>
                   {perfisViewMode === 'membros' && (
                     <button
                       type="button"
-                      className="gestor-btn-primary-red"
+                      className="cg-btn cg-btn-primary"
                       onClick={handleOpenNovoPerfil}
                     >
-                      <Plus size={16} />
-                      <span>Adicionar Membro da Equipa</span>
+                      <Plus size={15} />
+                      <span>Novo Membro</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* ALTERNADOR DE MODO: MEMBROS & PERMISSÕES vs ACESSIBILIDADE */}
-              <div className="vagas-mode-switcher-bar" style={{ margin: '0.6rem 0 1.25rem 0' }}>
-                <button
-                  type="button"
-                  className={`vagas-mode-pill ${perfisViewMode === 'membros' ? 'active' : ''}`}
-                  onClick={() => setPerfisViewMode('membros')}
-                >
-                  <Users size={16} />
-                  <span>Membros da Equipa & Permissões ({perfis.length})</span>
-                </button>
-                <button
-                  type="button"
-                  className={`vagas-mode-pill ${perfisViewMode === 'acessibilidade' ? 'active' : ''}`}
-                  onClick={() => setPerfisViewMode('acessibilidade')}
-                >
-                  <Palette size={16} />
-                  <span>Acessibilidade, Conforto Visual & Modo Simplificado</span>
-                </button>
-              </div>
-
-              {/* MODO 1: GESTÃO DE MEMBROS E PERMISSÕES */}
               {perfisViewMode === 'membros' && (
                 <div className="fadeIn">
-                  {/* FAIXA DE INDICADORES DA EQUIPA */}
-                  <div className="carreira-kpi-ribbon">
-                    <div className="carreira-kpi-pill">
-                      <span className="carreira-kpi-num">{perfis.length}</span>
-                      <span className="carreira-kpi-label">Membros na Equipa</span>
-                    </div>
-                    <div className="carreira-kpi-pill">
-                      <span className="carreira-kpi-num green">{perfis.filter(p => p.estado === 'Activo').length}</span>
-                      <span className="carreira-kpi-label">Acessos Activos</span>
-                    </div>
-                    <div className="carreira-kpi-pill">
-                      <span className="carreira-kpi-num red">{perfis.filter(p => p.permissoes?.homologarFinal).length}</span>
-                      <span className="carreira-kpi-label">Homologadores Plenos</span>
-                    </div>
-                    <div className="carreira-kpi-pill">
-                      <span className="carreira-kpi-num gold">{perfis.filter(p => p.permissoes?.deliberarFase1).length}</span>
-                      <span className="carreira-kpi-label">Avaliadores de Documentos</span>
-                    </div>
-                  </div>
-
-                  {/* PESQUISA E FILTROS */}
-                  <div className="definicoes-filters-group" style={{ marginBottom: '1.25rem' }}>
+                  <div className="cg-search-toolbar">
                     <div className="definicoes-search-box">
                       <Search size={16} />
                       <input
                         type="text"
-                        placeholder="Pesquisar por nome, cargo, e-mail ou departamento..."
+                        placeholder="Pesquisar por nome, cargo, e-mail ou papel..."
                         value={buscaPerfil}
                         onChange={(e) => setBuscaPerfil(e.target.value)}
                       />
@@ -5600,19 +5258,6 @@ export default function GestorPortalModule({
                         </button>
                       )}
                     </div>
-
-                    <select
-                      className="definicoes-select"
-                      value={filtroTipoPerfil}
-                      onChange={(e) => setFiltroTipoPerfil(e.target.value)}
-                    >
-                      <option value="todos">Todos os Papéis da Equipa</option>
-                      <option value="Administrador Geral">Administrador Geral</option>
-                      <option value="Gestora de Triagem Documental">Gestora de Triagem Documental</option>
-                      <option value="Examinador Técnico & Psicotécnico">Examinador Técnico & Psicotécnico</option>
-                      <option value="Avaliadora Médica & Saúde">Avaliadora Médica & Saúde</option>
-                      <option value="Auditor de Conformidade">Auditor de Conformidade</option>
-                    </select>
                   </div>
 
                   {/* TABELA INSTITUCIONAL SERNIC LIMPA E SEM POLUIÇÃO */}
@@ -5946,39 +5591,7 @@ export default function GestorPortalModule({
               ======================================================== */}
           {definicoesSubTab === 'cursos' && (
             <div className="definicoes-panel-body fadeIn">
-              <div className="definicoes-panel-top">
-                <div>
-                  <h4 style={{ margin: '0 0 0.3rem 0', fontSize: '1.15rem', fontWeight: 800 }}>
-                    Cursos Homologados para Ingresso no SERNIC
-                  </h4>
-                  <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--portal-text-muted)' }}>
-                    Formações académicas autorizadas e médias mínimas para as carreiras policiais e técnicas.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="gestor-btn-outline"
-                    onClick={reloadData}
-                    title="Recarregar e sincronizar cursos"
-                  >
-                    <RefreshCw size={15} />
-                    <span>Actualizar</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="gestor-btn-primary-red"
-                    onClick={handleOpenNovoCurso}
-                  >
-                    <Plus size={16} />
-                    <span>Homologar Novo Curso</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* FILTROS E PESQUISA DE CURSOS */}
-              <div className="definicoes-filters-group" style={{ marginBottom: '1.25rem' }}>
+              <div className="cg-search-toolbar">
                 <div className="definicoes-search-box">
                   <Search size={16} />
                   <input
@@ -5994,16 +5607,24 @@ export default function GestorPortalModule({
                   )}
                 </div>
 
-                <select
-                  className="definicoes-select"
-                  value={filtroGrauCurso}
-                  onChange={(e) => setFiltroGrauCurso(e.target.value)}
-                >
-                  <option value="todos">Todos os Graus Académicos</option>
-                  <option value="Licenciatura">Licenciatura</option>
-                  <option value="Mestrado">Mestrado</option>
-                  <option value="Nível Médio">Nível Médio (12ª Classe)</option>
-                </select>
+                <div className="cg-pub-actions">
+                  <button
+                    type="button"
+                    className="cg-btn"
+                    onClick={reloadData}
+                  >
+                    <RefreshCw size={14} />
+                    <span>Actualizar</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cg-btn cg-btn-primary"
+                    onClick={handleOpenNovoCurso}
+                  >
+                    <Plus size={15} />
+                    <span>Novo Curso</span>
+                  </button>
+                </div>
               </div>
 
               {/* TABELA DE CURSOS */}
@@ -6673,14 +6294,11 @@ export default function GestorPortalModule({
             <div className="dossier-modal-header">
               <div className="dossier-header-left">
                 <div className="dossier-avatar-wrap">
-                  <img 
-                    src={selectedDossier.fotoUrl || getCandidatePhotoUrl(selectedDossier.genero, selectedDossier.nomeCompleto.length)} 
+                  <img
+                    src={selectedDossier.fotoUrl || getCandidatePhotoUrl(selectedDossier.genero, selectedDossier.nomeCompleto.length)}
                     alt={selectedDossier.nomeCompleto}
                     className="dossier-avatar-round"
                   />
-                  <span className="dossier-ai-shield-tag" title="Validação Facial Concluída">
-                    <ShieldCheck size={12} />
-                  </span>
                 </div>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -6837,57 +6455,28 @@ export default function GestorPortalModule({
             {/* CONTEÚDO DO DOSSIER */}
             <div className="dossier-modal-body">
               {/* FOTOGRAFIA OFICIAL DO CANDIDATO */}
-              <div className="dossier-section-block biometric-audit-card">
-                <div className="biometric-audit-header">
-                  <div className="biometric-title-group">
-                    <h4 className="dossier-sec-title" style={{ margin: 0, padding: 0, border: 'none' }}>
-                      Fotografia do Candidato (Tipo Passe 3x4)
-                    </h4>
-                  </div>
-                  <span className="cg-badge cg-badge-neutral">
-                    {selectedDossier.validacaoFacial?.status === 'Requer Revisão' ? 'Requer Revisão' : 'Anexada'}
-                  </span>
-                </div>
-
-                <div className="biometric-audit-body-grid">
+              <div className="dossier-section-block">
+                <h4 className="dossier-sec-title">Fotografia Tipo Passe</h4>
+                <div className="cg-photo-panel-grid">
                   <div className="cg-photo-standard-frame">
-                    <img 
-                      src={selectedDossier.fotoUrl || getCandidatePhotoUrl(selectedDossier.genero, selectedDossier.nomeCompleto.length)} 
+                    <img
+                      src={selectedDossier.fotoUrl || getCandidatePhotoUrl(selectedDossier.genero, selectedDossier.nomeCompleto.length)}
                       alt={selectedDossier.nomeCompleto}
                       className="cg-photo-standard-img"
                     />
                   </div>
-
-                  <div className="biometric-metrics-list">
-                    <div className="biometric-metric-row">
-                      <span className="metric-name">Formato de identificação</span>
-                      <div className="metric-status success">
-                        <CheckCircle2 size={15} />
-                        <span>Tipo Passe (3x4)</span>
-                      </div>
+                  <div className="cg-photo-meta-list">
+                    <div className="cg-photo-meta-row">
+                      <span>Formato</span>
+                      <strong>Tipo Passe (3x4)</strong>
                     </div>
-
-                    <div className="biometric-metric-row">
-                      <span className="metric-name">Género registado</span>
-                      <div className="metric-status success">
-                        <span>{selectedDossier.genero || 'Não informado'}</span>
-                      </div>
+                    <div className="cg-photo-meta-row">
+                      <span>Género</span>
+                      <strong>{selectedDossier.genero || 'Não informado'}</strong>
                     </div>
-
-                    <div className="biometric-metric-row">
-                      <span className="metric-name">Fundo da fotografia</span>
-                      <div className="metric-status success">
-                        <CheckCircle2 size={15} />
-                        <span>Neutro</span>
-                      </div>
-                    </div>
-
-                    <div className="biometric-metric-row">
-                      <span className="metric-name">Estado documental</span>
-                      <div className="metric-status success">
-                        <CheckCircle2 size={15} />
-                        <span>{selectedDossier.validacaoFacial?.status || 'Aprovada'}</span>
-                      </div>
+                    <div className="cg-photo-meta-row">
+                      <span>Estado</span>
+                      <strong>Anexada</strong>
                     </div>
                   </div>
                 </div>

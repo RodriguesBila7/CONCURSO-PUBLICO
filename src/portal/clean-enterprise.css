@@ -2481,3 +2481,309 @@ div.cg-shell.portal-container {
 .theme-mode-choice-card.active {
   border-color: #c32026 !important;
 }
+
+/* ============ MENU E LAYOUT UNIFICADOS DO GESTOR (IGUAL AO PORTAL) ============ */
+.cg-public-header-inner.cg-gestor-header-inner {
+  max-width: 1280px;
+}
+
+.cg-public-main.cg-gestor-main {
+  max-width: 1280px;
+}
+
+.cg-gestor-nav-pill .cg-public-nav-link {
+  padding: 7px 13px;
+  font-size: 13px;
+}
+
+.cg-gestor-nav-pill .cg-public-nav-exit {
+  padding-left: 12px;
+}
+
+@media (max-width: 1120px) {
+  .cg-gestor-nav-pill {
+    display: none;
+  }
+
+  .cg-gestor-mobile-toggle {
+    display: inline-flex;
+  }
+}
+
+/* Sub-abas unificadas com o mesmo padrão capsule pill do sistema */
+.cg-subtabs-bar,
+.deliberacao-filter-tabs,
+.auditoria-filter-tabs,
+.vagas-mode-switcher-bar {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  margin-bottom: 20px !important;
+  border-radius: 9999px !important;
+  background: var(--portal-card-bg) !important;
+  border: 1px solid var(--portal-border) !important;
+  box-shadow: none !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+}
+
+.deliberacao-filter-toolbar,
+.auditoria-filter-toolbar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.deliberacao-tab-btn,
+.auditoria-tab-btn,
+.vagas-mode-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 8px 16px !important;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  background: transparent !important;
+  color: var(--portal-text-sub) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+.deliberacao-tab-btn:hover,
+.auditoria-tab-btn:hover,
+.vagas-mode-pill:hover {
+  background: var(--portal-btn-tab-bg) !important;
+  color: var(--portal-text-main) !important;
+}
+
+.deliberacao-tab-btn.active,
+.auditoria-tab-btn.active,
+.vagas-mode-pill.active {
+  background: #c32026 !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.deliberacao-tab-btn .tab-count,
+.auditoria-tab-btn .tab-count {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: inherit !important;
+  padding: 1px 7px !important;
+  border-radius: 9999px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+.portal-theme-preto .deliberacao-tab-btn .tab-count,
+.portal-theme-preto .auditoria-tab-btn .tab-count {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+.deliberacao-tab-btn.active .tab-count,
+.auditoria-tab-btn.active .tab-count {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+
+/* Botões pill consistentes nas barras de título do gestor */
+.gestor-tab-content .cg-pub-intro {
+  margin-bottom: 22px;
+}
+
+.gestor-tab-content .cg-pub-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gestor-tab-content .cg-btn {
+  border-radius: 9999px;
+  padding: 8px 16px;
+}
+
+/* Faixa de indicadores do Painel Geral (plana e limpa, sem caixas de ícones coloridos) */
+.cg-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.cg-kpi-tile {
+  background: var(--portal-card-bg);
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.cg-kpi-tile:hover {
+  border-color: #c32026;
+}
+
+.cg-kpi-tile-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--portal-text-muted);
+}
+
+.cg-kpi-tile-value {
+  display: block;
+  margin-top: 6px;
+  font-family: 'Montserrat', 'Inter', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--portal-text-main);
+}
+
+.cg-kpi-tile-value.is-success { color: #15803d; }
+.cg-kpi-tile-value.is-warning { color: #b45309; }
+.cg-kpi-tile-value.is-info { color: #1d4ed8; }
+.cg-kpi-tile-value.is-danger { color: #c32026; }
+
+.portal-theme-preto .cg-kpi-tile-value.is-success { color: #4ade80; }
+.portal-theme-preto .cg-kpi-tile-value.is-warning { color: #fbbf24; }
+.portal-theme-preto .cg-kpi-tile-value.is-info { color: #60a5fa; }
+.portal-theme-preto .cg-kpi-tile-value.is-danger { color: #f87171; }
+
+/* Barra de pesquisa única (sem excesso de filtros select) */
+.cg-search-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.cg-search-toolbar .gestor-search-input-wrap,
+.cg-search-toolbar .definicoes-search-box {
+  flex: 1 1 320px;
+  max-width: 520px;
+  margin: 0 !important;
+}
+
+.cg-active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background: rgba(195, 32, 38, 0.08);
+  border: 1px solid rgba(195, 32, 38, 0.25);
+  color: #c32026;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.portal-theme-preto .cg-active-filter-chip {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.cg-active-filter-chip button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Remoção completa de selos de IA / biometria no dossier */
+.dossier-ai-shield-tag {
+  display: none !important;
+}
+
+.cg-photo-panel-grid {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.cg-photo-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.cg-photo-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--portal-card-inner);
+  border: 1px solid var(--portal-border);
+  font-size: 13px;
+}
+
+.cg-photo-meta-row span {
+  color: var(--portal-text-muted);
+}
+
+.cg-photo-meta-row strong {
+  color: var(--portal-text-main);
+}
+
+/* Painéis de etapas do Painel Geral sem gráfico donut decorativo */
+.cg-stages-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+@media (max-width: 860px) {
+  .cg-stages-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cg-summary-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cg-summary-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-inner);
+}
+
+.cg-summary-metric-row span {
+  font-size: 13px;
+  color: var(--portal-text-muted);
+  font-weight: 500;
+}
+
+.cg-summary-metric-row strong {
+  font-family: 'Montserrat', 'Inter', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--portal-text-main);
+}

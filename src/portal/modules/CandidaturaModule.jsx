@@ -81,7 +81,7 @@ const DOCUMENTOS_OBRIGATORIOS = [
   { key: 'certificadoDoc', label: 'Certificado de Habilitações', erro: 'O certificado de habilitações é obrigatório.' },
   { key: 'cvDoc', label: 'Curriculum Vitae (CV)', erro: 'O Curriculum Vitae é obrigatório.' },
   { key: 'registoCriminalDoc', label: 'Certificado de Registo Criminal', erro: 'O certificado de registo criminal é obrigatório.' },
-  { key: 'fotoDoc', label: 'Fotografia tipo passe', erro: 'A fotografia tipo passe é estritamente obrigatória para validação biométrica e reconhecimento facial.' }
+  { key: 'fotoDoc', label: 'Fotografia tipo passe', erro: 'A fotografia tipo passe é obrigatória.' }
 ];
 
 function validarFicheiroDocumento(file) {
@@ -181,7 +181,7 @@ export default function CandidaturaModule({
       certificadoDoc: null,
       cvDoc: null,
       fotoDoc: {
-        name: 'Fotografia_Biometrica_Homologada.jpg',
+        name: 'Fotografia_Tipo_Passe.jpg',
         size: '1.4 MB',
         date: 'Recente'
       },
@@ -224,7 +224,7 @@ export default function CandidaturaModule({
 
     setFormData(prev => {
       const next = { ...prev, [name]: processedValue };
-      // Inteligência de Gênero: alterna fotos do catálogo oficial e validação facial
+      // Alterna a fotografia padrão conforme o género seleccionado
       if (name === 'genero') {
         const isFeminino = processedValue === 'Feminino';
         const newGender = isFeminino ? 'Feminino' : 'Masculino';
@@ -233,7 +233,7 @@ export default function CandidaturaModule({
         next.docsAnexados = {
           ...next.docsAnexados,
           fotoDoc: {
-            name: `Fotografia_Biometrica_${newGender.toUpperCase()}.jpg`,
+            name: `Fotografia_Tipo_Passe_${newGender.toUpperCase()}.jpg`,
             size: '1.4 MB',
             date: 'Recente'
           }

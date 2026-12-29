@@ -101,7 +101,6 @@ function Candidaturas({ onSessaoExpirada, onNotify }) {
   const [lista, setLista] = useState([]);
   const [estados, setEstados] = useState([]);
   const [busca, setBusca] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState('');
   const [aCarregar, setACarregar] = useState(false);
   const [edicao, setEdicao] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -110,19 +109,18 @@ function Candidaturas({ onSessaoExpirada, onNotify }) {
     setACarregar(true);
     const qs = new URLSearchParams();
     if (busca.trim()) qs.set('busca', busca.trim());
-    if (filtroEstado) qs.set('estado', filtroEstado);
     const data = await apiFetch(`/api/gestor/candidaturas?${qs}`);
     setACarregar(false);
     if (data.status === 401) return onSessaoExpirada();
     if (data.success) setLista(data.candidaturas);
     else setMsg({ tipo: 'erro', texto: data.message });
-  }, [busca, filtroEstado, onSessaoExpirada]);
+  }, [busca, onSessaoExpirada]);
 
   useEffect(() => {
     apiFetch('/api/gestor/estados').then(d => d.success && setEstados(d.estados));
   }, []);
 
-  useEffect(() => { carregar(); }, [filtroEstado]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const guardarEstado = async () => {
     const data = await apiFetch(`/api/gestor/candidaturas/${edicao.id}/estado`, {
@@ -163,10 +161,6 @@ function Candidaturas({ onSessaoExpirada, onNotify }) {
           onChange={(e) => setBusca(e.target.value)}
           aria-label="Pesquisar candidaturas"
         />
-        <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} aria-label="Filtrar por estado">
-          <option value="">Todos os estados</option>
-          {estados.map(e => <option key={e} value={e}>{e}</option>)}
-        </select>
         <button type="submit" className="gestor-servidor-btn primary" disabled={aCarregar}>
           <Search size={16} /> Pesquisar
         </button>
@@ -249,27 +243,21 @@ function Candidaturas({ onSessaoExpirada, onNotify }) {
 
 function Acessos({ onSessaoExpirada }) {
   const [logs, setLogs] = useState([]);
-  const [filtro, setFiltro] = useState('');
   const [aCarregar, setACarregar] = useState(false);
 
   const carregar = useCallback(async () => {
     setACarregar(true);
-    const data = await apiFetch(`/api/gestor/acessos${filtro ? `?filtro=${filtro}` : ''}`);
+    const data = await apiFetch('/api/gestor/acessos');
     setACarregar(false);
     if (data.status === 401) return onSessaoExpirada();
     if (data.success) setLogs(data.logs);
-  }, [filtro, onSessaoExpirada]);
+  }, [onSessaoExpirada]);
 
   useEffect(() => { carregar(); }, [carregar]);
 
   return (
     <>
-      <div className="gestor-servidor-toolbar">
-        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar registos">
-          <option value="">Todos os registos</option>
-          <option value="falhas">Apenas falhas e bloqueios</option>
-          <option value="gestao">Apenas acções de gestão</option>
-        </select>
+      <div className="gestor-servidor-toolbar" style={{ justifyContent: 'flex-end' }}>
         <button type="button" className="gestor-servidor-btn" onClick={carregar} disabled={aCarregar}>
           <RefreshCw size={16} /> Actualizar
         </button>
@@ -359,30 +347,24 @@ export default function GestorServidorPanel({ currentUser, onNotify, onSessaoExp
 
   return (
     <div className="gestor-servidor">
-      <div>
-        <h2 style={{ fontSize: '1.4rem', color: 'var(--portal-text-main)' }}>Controlo e Segurança</h2>
-        <p style={{ fontSize: '0.88rem', color: 'var(--portal-text-muted)' }}>
-          Dados guardados no servidor oficial: candidaturas recebidas, decisões do júri e registo de todos os acessos.
-        </p>
+      <div className="cg-pub-intro">
+        <div>
+          <span className="cg-pub-kicker">Gestão e Júri</span>
+          <h1 className="cg-pub-title">Controlo e Segurança</h1>
+        </div>
       </div>
 
-      <div className="gestor-servidor-tabs" role="tablist">
-        {SECOES.map(({ id, label, icon: Icon }) => (
+      <div className="filter-tabs-bar cg-subtabs-bar" role="tablist">
+        {SECOES.map(({ id, label }) => (
           <button key={id} type="button" role="tab" aria-selected={secao === id}
-            className={secao === id ? 'active' : ''} onClick={() => setSecao(id)}>
-            <Icon size={16} /> {label}
+            className={`filter-tab-btn ${secao === id ? 'active' : ''}`} onClick={() => setSecao(id)}>
+            {label}
           </button>
         ))}
       </div>
 
       <section className="gestor-servidor-card">
         <h3>{atual.label}</h3>
-        <p className="sub">
-          {secao === 'resumo' && 'Visão geral das candidaturas registadas no servidor e alertas de segurança.'}
-          {secao === 'candidaturas' && 'Pesquise, exporte e decida o estado das candidaturas. Cada decisão fica registada com o seu utilizador.'}
-          {secao === 'acessos' && 'Últimos 300 eventos: entradas, falhas de autenticação, alterações de estado e de senha.'}
-          {secao === 'seguranca' && 'Altere a senha da sua conta de gestor. As outras sessões abertas serão terminadas.'}
-        </p>
         {secao === 'resumo' && <Resumo onSessaoExpirada={expirou} />}
         {secao === 'candidaturas' && <Candidaturas onSessaoExpirada={expirou} onNotify={onNotify} />}
         {secao === 'acessos' && <Acessos onSessaoExpirada={expirou} />}
