@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   User,
   Lock,
@@ -61,6 +61,14 @@ const GoogleIcon = ({ size = 20 }) => (
 
 // Identificador de Cliente Oficial Google OAuth 2.0 (Google Cloud Console)
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '229936381403-mv01f156evsld892af1735a7vvijjalg.apps.googleusercontent.com';
+const GOOGLE_OAUTH_STATE_KEY = 'sernic_google_oauth_state';
+const GOOGLE_OAUTH_MODE_KEY = 'sernic_google_oauth_mode';
+
+function createOAuthState() {
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 export default function LoginModule({
   currentUser,
@@ -251,25 +259,88 @@ export default function LoginModule({
     }
   };
 
-  // Autenticação OAuth 2.0 oficial com validação criptográfica no servidor
-  const triggerRealGoogleAuth = (mode = 'auth') => {
-    setLoginError('');
-    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com')) {
-      setLoginError('Configuração Google OAuth em falta (VITE_GOOGLE_CLIENT_ID). Utilize NUIT/E-mail e Palavra-passe.');
+  const tokenClientRef = useRef(null);
+  const googleAuthModeRef = useRef('auth');
+  const oauthHashHandledRef = useRef(false);
+
+  // Verificação criptográfica do token Google no servidor (partilhada entre pop-up e redirect)
+  const verifyGoogleTokenOnServer = useCallback(async (accessToken, mode = 'auth') => {
+    setGoogleLoading(true);
+    const data = await apiFetch('/api/auth/google/verify', {
+      method: 'POST',
+      body: {
+        accessToken,
+        mode: mode === 'recover' ? 'recover' : 'auth'
+      }
+    });
+    setGoogleLoading(false);
+
+    if (!data.success) {
+      if (data.status === 0 || !data.message) {
+        setLoginError('Servidor de autenticação indisponível neste ambiente. Não foi possível concluir o início de sessão com Google.');
+      } else {
+        setLoginError(data.message);
+      }
       return;
     }
-    setGoogleLoading(true);
 
-    const executeTokenFlow = () => {
+    if (data.isComplete && data.user && data.token) {
+      setSessionToken(data.token);
+      onLoginSuccess(data.user);
+      setUserCandidaturas(Array.isArray(data.candidaturas) ? data.candidaturas : []);
+      if (onNotify) onNotify('success', data.message || `Autenticado via Google (${data.user.email}) com sucesso!`);
+      return;
+    }
+
+    // Conta Google verificada pela primeira vez: completar BI e NUIT obrigatórios
+    setGoogleProfileData(data.googleProfile);
+    setGoogleAssertionToken(data.googleAssertionToken || '');
+    setGoogleFormData({
+      nome: data.googleProfile?.name || '',
+      bi: data.partialUser?.bi || '',
+      nuit: data.partialUser?.nuit || '',
+      telefone: data.partialUser?.telefone || '+258 84 000 0000',
+      provincia: 'Maputo Cidade'
+    });
+    setGoogleErrors({});
+    setAuthTab('google_complete_profile');
+    if (onNotify) onNotify('info', 'Conta Google confirmada. Introduza o seu BI e NUIT para concluir o registo.');
+  }, [onLoginSuccess, onNotify]);
+
+  // Fluxo OAuth 2.0 na mesma janela (sem pop-ups) usado automaticamente se o navegador bloquear pop-ups
+  const startGoogleRedirect = useCallback((mode = 'auth') => {
+    try {
+      const state = createOAuthState();
+      sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, state);
+      sessionStorage.setItem(GOOGLE_OAUTH_MODE_KEY, mode === 'recover' ? 'recover' : 'auth');
+      const redirectUri = `${window.location.origin}/portal-recrutamento/login`;
+      const params = new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID,
+        redirect_uri: redirectUri,
+        response_type: 'token',
+        scope: 'openid email profile',
+        prompt: 'select_account',
+        include_granted_scopes: 'true',
+        state
+      });
+      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+    } catch {
+      setGoogleLoading(false);
+      setLoginError('Não foi possível redireccionar para a autenticação Google. Utilize NUIT/E-mail e Palavra-passe.');
+    }
+  }, []);
+
+  // Pré-inicializa o cliente Google Identity Services para que o clique abra o selector de forma síncrona
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com')) return undefined;
+
+    const initClient = () => {
+      if (tokenClientRef.current || !window.google?.accounts?.oauth2) return false;
       try {
-        if (!window.google?.accounts?.oauth2) {
-          throw new Error('Serviço Google Identity Services não disponível.');
-        }
-
-        const client = window.google.accounts.oauth2.initTokenClient({
+        tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
           client_id: GOOGLE_CLIENT_ID,
           scope: 'openid email profile',
-          callback: async (tokenResponse) => {
+          callback: (tokenResponse) => {
             if (tokenResponse.error || !tokenResponse.access_token) {
               setGoogleLoading(false);
               if (tokenResponse.error && tokenResponse.error !== 'access_denied') {
@@ -277,81 +348,102 @@ export default function LoginModule({
               }
               return;
             }
-
-            const data = await apiFetch('/api/auth/google/verify', {
-              method: 'POST',
-              body: {
-                accessToken: tokenResponse.access_token,
-                mode: mode === 'recover' ? 'recover' : 'auth'
-              }
-            });
-
-            setGoogleLoading(false);
-
-            if (!data.success) {
-              if (data.status === 0 || !data.message) {
-                setLoginError('Servidor de autenticação indisponível neste ambiente. Não foi possível concluir o início de sessão com Google.');
-              } else {
-                setLoginError(data.message);
-              }
-              return;
-            }
-
-            if (data.isComplete && data.user && data.token) {
-              setSessionToken(data.token);
-              onLoginSuccess(data.user);
-              setUserCandidaturas(Array.isArray(data.candidaturas) ? data.candidaturas : []);
-              if (onNotify) onNotify('success', data.message || `Autenticado via Google (${data.user.email}) com sucesso!`);
-              return;
-            }
-
-            // Conta Google verificada pela primeira vez: completar BI e NUIT obrigatórios
-            setGoogleProfileData(data.googleProfile);
-            setGoogleAssertionToken(data.googleAssertionToken || '');
-            setGoogleFormData({
-              nome: data.googleProfile?.name || '',
-              bi: data.partialUser?.bi || '',
-              nuit: data.partialUser?.nuit || '',
-              telefone: data.partialUser?.telefone || '+258 84 000 0000',
-              provincia: 'Maputo Cidade'
-            });
-            setGoogleErrors({});
-            setAuthTab('google_complete_profile');
-            if (onNotify) onNotify('info', 'Conta Google confirmada. Introduza o seu BI e NUIT para concluir o registo.');
+            verifyGoogleTokenOnServer(tokenResponse.access_token, googleAuthModeRef.current);
           },
           error_callback: (err) => {
-            setGoogleLoading(false);
             if (err?.type === 'popup_failed_to_open') {
-              setLoginError('A janela da Google foi bloqueada pelo navegador. Permita pop-ups para este site e tente novamente.');
-            } else if (err?.type && err.type !== 'popup_closed') {
+              // Se o navegador bloquear o pop-up, continua automaticamente na mesma janela
+              startGoogleRedirect(googleAuthModeRef.current);
+              return;
+            }
+            setGoogleLoading(false);
+            if (err?.type && err.type !== 'popup_closed') {
               setLoginError(`Não foi possível abrir a autenticação Google (${err.type}). Utilize NUIT/E-mail e Palavra-passe.`);
             }
           }
         });
-
-        client.requestAccessToken({ prompt: 'select_account' });
+        return true;
       } catch {
-        setGoogleLoading(false);
-        setLoginError('Serviço de autenticação Google indisponível neste momento. Utilize NUIT/E-mail e Palavra-passe.');
+        return false;
       }
     };
 
-    if (window.google?.accounts?.oauth2) {
-      executeTokenFlow();
-    } else {
-      let attempts = 0;
-      const interval = setInterval(() => {
-        attempts++;
-        if (window.google?.accounts?.oauth2) {
-          clearInterval(interval);
-          executeTokenFlow();
-        } else if (attempts > 40) {
-          clearInterval(interval);
-          setGoogleLoading(false);
-          setLoginError('Não foi possível carregar o serviço Google Identity Services. Verifique a sua ligação ou utilize o login tradicional.');
-        }
-      }, 150);
+    if (initClient()) return undefined;
+
+    let attempts = 0;
+    const interval = setInterval(() => {
+      attempts++;
+      if (initClient() || attempts > 40) {
+        clearInterval(interval);
+      }
+    }, 150);
+
+    return () => clearInterval(interval);
+  }, [verifyGoogleTokenOnServer, startGoogleRedirect]);
+
+  // Processa retorno do fluxo OAuth 2.0 na mesma janela (#access_token=...&state=...)
+  useEffect(() => {
+    if (oauthHashHandledRef.current) return;
+    const rawHash = window.location.hash;
+    if (!rawHash || (!rawHash.includes('access_token=') && !rawHash.includes('error='))) return;
+
+    oauthHashHandledRef.current = true;
+    const params = new URLSearchParams(rawHash.slice(1));
+    const accessToken = params.get('access_token');
+    const returnedState = params.get('state');
+    const oauthError = params.get('error');
+
+    // Remove imediatamente o fragmento com o token do endereço do navegador
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+    let expectedState = null;
+    let savedMode = 'auth';
+    try {
+      expectedState = sessionStorage.getItem(GOOGLE_OAUTH_STATE_KEY);
+      savedMode = sessionStorage.getItem(GOOGLE_OAUTH_MODE_KEY) || 'auth';
+      sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY);
+      sessionStorage.removeItem(GOOGLE_OAUTH_MODE_KEY);
+    } catch {}
+
+    if (oauthError) {
+      if (oauthError !== 'access_denied') {
+        setLoginError(`Erro na validação da conta Google: ${oauthError}`);
+      }
+      return;
     }
+
+    if (!expectedState || returnedState !== expectedState) {
+      setLoginError('Sessão de verificação Google expirada ou inválida. Tente novamente.');
+      return;
+    }
+
+    if (accessToken) {
+      verifyGoogleTokenOnServer(accessToken, savedMode);
+    }
+  }, [verifyGoogleTokenOnServer]);
+
+  // Autenticação OAuth 2.0 oficial: síncrona via GIS com fallback automático na mesma janela (sem pop-ups)
+  const triggerRealGoogleAuth = (mode = 'auth') => {
+    setLoginError('');
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com')) {
+      setLoginError('Configuração Google OAuth em falta (VITE_GOOGLE_CLIENT_ID). Utilize NUIT/E-mail e Palavra-passe.');
+      return;
+    }
+
+    const safeMode = mode === 'recover' ? 'recover' : 'auth';
+    googleAuthModeRef.current = safeMode;
+    setGoogleLoading(true);
+
+    if (tokenClientRef.current) {
+      try {
+        tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
+        return;
+      } catch {
+        // Fallback imediato para redireccionamento na mesma janela
+      }
+    }
+
+    startGoogleRedirect(safeMode);
   };
 
   // Submissão dos Dados de Identificação Obrigatórios após validação Google OAuth no servidor
